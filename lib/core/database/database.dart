@@ -13,6 +13,13 @@ class Bills extends Table {
   BoolColumn get paused => boolean().withDefault(const Constant(false))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
   IntColumn get resumeFrom => integer().nullable()();
+  IntColumn get endDay => integer().nullable()();
+  IntColumn get installmentCount => integer().nullable()();
+  BoolColumn get variableAmount => boolean().withDefault(const Constant(false))();
+  BoolColumn get autoDebit => boolean().withDefault(const Constant(false))();
+  TextColumn get method => text().withDefault(const Constant(''))();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  IntColumn get splitCount => integer().withDefault(const Constant(1))();
 }
 class BillCycles extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -35,6 +42,8 @@ class Reminders extends Table {
   IntColumn get billId => integer().references(Bills, #id)();
   TextColumn get offsets => text().withDefault(const Constant('7,3,1,0'))();
   IntColumn get hour => integer().withDefault(const Constant(9))();
+  IntColumn get minute => integer().withDefault(const Constant(0))();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
   @override
   Set<Column> get primaryKey => {billId};
 }
@@ -43,7 +52,13 @@ class Categories extends Table {
   @override
   Set<Column> get primaryKey => {name};
 }
-@DriftDatabase(tables: [Bills, BillCycles, Payments, Reminders, Categories])
+class Settings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+  @override
+  Set<Column> get primaryKey => {key};
+}
+@DriftDatabase(tables: [Bills, BillCycles, Payments, Reminders, Categories, Settings])
 class VieDatabase extends _$VieDatabase {
   VieDatabase(super.executor);
   VieDatabase.open() : super(driftDatabase(name: 'vieday_flutter', web: DriftWebOptions(
@@ -51,10 +66,24 @@ class VieDatabase extends _$VieDatabase {
     driftWorker: Uri.parse('drift_worker.dart.js'),
   )));
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(bills, bills.endDay);
+        await m.addColumn(bills, bills.installmentCount);
+        await m.addColumn(bills, bills.variableAmount);
+        await m.addColumn(bills, bills.autoDebit);
+        await m.addColumn(bills, bills.method);
+        await m.addColumn(bills, bills.note);
+        await m.addColumn(bills, bills.splitCount);
+        await m.addColumn(reminders, reminders.minute);
+        await m.addColumn(reminders, reminders.enabled);
+        await m.createTable(settings);
+      }
+    },
     beforeOpen: (_) async { await customStatement('PRAGMA foreign_keys = ON'); },
   );
 }

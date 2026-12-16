@@ -10,4 +10,6 @@ flutter --version
 flutter config --no-analytics
 bash scripts/prepare.sh
 bash scripts/prepare-web.sh
-flutter build web --release
+flutter build web --release --pwa-strategy=none --no-web-resources-cdn
+
+python3 scripts/offline-web.py

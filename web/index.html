@@ -15,5 +15,6 @@
   <div id="loading">VieDay</div>
   <script>window.addEventListener("flutter-first-frame",()=>document.getElementById("loading")?.remove(),{once:true});</script>
   <script src="flutter_bootstrap.js" async></script>
+  <script>if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('vieday-sw.js').catch(console.warn));</script>
 </body>
 </html>

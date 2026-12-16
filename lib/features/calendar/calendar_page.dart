@@ -1,0 +1,46 @@
+import 'package:flutter/material.dart';
+import '../../core/ui/format.dart';
+import '../bills/repository.dart';
+import '../recurrence/recurrence.dart';
+import '../analytics/analytics.dart';
+
+class CalendarPage extends StatefulWidget {
+  const CalendarPage({super.key,required this.items,required this.onPay,required this.onUndo});
+  final List<CycleItem> items;
+  final ValueChanged<CycleItem> onPay;
+  final ValueChanged<int> onUndo;
+  @override State<CalendarPage> createState()=>_CalendarPageState();
+}
+class _CalendarPageState extends State<CalendarPage>{
+  DateTime month=DateTime.utc(today().year,today().month);
+  int selected=epoch(today());
+  @override Widget build(BuildContext context){
+    final colors=Theme.of(context).colorScheme;
+    final last=DateTime.utc(month.year,month.month+1,0).day;
+    final offset=month.weekday-1;
+    final grouped=<int,List<CycleItem>>{};
+    for(final i in monthItems(widget.items,month)){(grouped[i.cycle.dueDay]??=[]).add(i);}
+    final selectedItems=grouped[selected]??[];
+    final maxMonth=DateTime.utc(today().year,today().month+3);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[IconButton(onPressed:()=>move(-1),icon:const Icon(Icons.chevron_left),tooltip:'Tháng trước'),Expanded(child:Text('Tháng ${month.month}/${month.year}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),IconButton(onPressed:month.isBefore(maxMonth)?()=>move(1):null,icon:const Icon(Icons.chevron_right),tooltip:'Tháng sau')]),
+      Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+        Row(children:['T2','T3','T4','T5','T6','T7','CN'].map((e)=>Expanded(child:Center(child:Text(e,style:TextStyle(color:colors.onSurfaceVariant))))).toList()),
+        const SizedBox(height:8),
+        for(var row=0;row<(offset+last+6)~/7;row++)
+          Row(children:List.generate(7,(col){
+            final day=row*7+col-offset+1;
+            if(day<1||day>last)return const Expanded(child:SizedBox(height:49));
+            final id=epoch(DateTime.utc(month.year,month.month,day));
+            final entries=grouped[id]??[];
+            final unpaid=entries.any((i)=>!i.paid);
+            return Expanded(child:Padding(padding:const EdgeInsets.all(2),child:InkWell(borderRadius:BorderRadius.circular(10),onTap:()=>setState(()=>selected=id),child:Container(height:45,decoration:BoxDecoration(borderRadius:BorderRadius.circular(10),color:id==selected?colors.primaryContainer:null,border:id==epoch(today())?Border.all(color:colors.primary):null),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('$day',style:TextStyle(fontWeight:id==selected?FontWeight.bold:FontWeight.normal)),if(entries.isNotEmpty)Container(width:7,height:7,decoration:BoxDecoration(shape:BoxShape.circle,color:unpaid?colors.error:colors.primary))])))));
+          })),
+      ]))),
+      const SizedBox(height:16),Text(dayLabel(selected),style:Theme.of(context).textTheme.titleLarge),
+      if(selectedItems.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('Không có khoản thanh toán trong ngày này.')),
+      for(final item in selectedItems)Card(child:ListTile(title:Text(item.cycle.billName),subtitle:Text('${money(item.amount)} · ${item.paid?'Đã trả':'Chưa trả'}'),trailing:IconButton(tooltip:item.paid?'Hoàn tác':'Thanh toán',onPressed:()=>item.paid?widget.onUndo(item.cycle.id):widget.onPay(item),icon:Icon(item.paid?Icons.undo:Icons.check_circle_outline)))),
+    ]);
+  }
+  void move(int delta)=>setState((){month=DateTime.utc(month.year,month.month+delta);selected=epoch(month);});
+}

@@ -1,30 +1,40 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:home_widget/home_widget.dart';
+import '../core/ui/format.dart';
+import '../features/bills/bill_editor.dart';
+import '../features/calendar/calendar_page.dart';
+import '../features/analytics/analytics_page.dart';
+import '../features/backup/backup.dart';
+import '../features/reminders/reminder_engine.dart';
+import '../features/home_widget/widget_engine.dart';
+import '../features/home_widget/widget_preview.dart';
 import '../core/database/database.dart';
 import '../features/bills/repository.dart';
 import '../features/recurrence/recurrence.dart';
 import 'providers.dart';
-
-final _money = NumberFormat.decimalPattern('vi_VN');
-String money(int v) => '${_money.format(v)} đ';
-String dayLabel(int day) => DateFormat('dd/MM/yyyy').format(fromEpoch(day));
-const categories = ['Nhà ở','Giải trí','Internet','Điện nước','Trả góp','Học tập','Khác'];
 
 class VieDay extends ConsumerStatefulWidget {
   const VieDay({super.key});
   @override ConsumerState<VieDay> createState() => _VieDayState();
 }
 class _VieDayState extends ConsumerState<VieDay> {
-  ThemeMode mode = ThemeMode.system;
+  
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) {
+    final selected=ref.watch(settingsProvider).asData?.value['theme'];
+    final mode=ThemeMode.values.firstWhere((m)=>m.name==selected,orElse:()=>ThemeMode.system);
+    return MaterialApp(
     title: 'VieDay', debugShowCheckedModeBanner: false, themeMode: mode,
     theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff367c6a))),
     darkTheme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff81c7b1), brightness: Brightness.dark)),
-    home: Shell(mode: mode, onTheme: (value) => setState(() => mode = value)),
+    home: Shell(mode: mode, onTheme: (value) => ref.read(settingsRepositoryProvider).set('theme',value.name)),
   );
+  }
 }
 class Shell extends ConsumerStatefulWidget {
   const Shell({super.key, required this.mode, required this.onTheme});
@@ -36,20 +46,85 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   int page = 0;
   Timer? timer;
   String? error;
-  static const labels = ['Tổng quan','Khoản trả','Lịch sử','Cài đặt'];
-  static const icons = [Icons.dashboard_outlined,Icons.receipt_long_outlined,Icons.history,Icons.settings_outlined];
+  final reminder=ReminderEngine();
+  final widgetEngine=WidgetEngine();
+  StreamSubscription<Uri?>? widgetSub;
+  bool syncing=false;
+  int filter=0;
+  static const labels = ['Tổng quan','Khoản trả','Lịch','Thống kê','Lịch sử','Cài đặt'];
+  static const icons = [Icons.dashboard_outlined,Icons.receipt_long_outlined,Icons.calendar_month_outlined,Icons.bar_chart_outlined,Icons.history,Icons.settings_outlined];
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    Future.microtask(refresh);
+    Future.microtask(start);
     timer = Timer.periodic(const Duration(minutes: 1), (_) => refresh());
   }
-  @override void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) refresh(); }
-  @override void dispose() { timer?.cancel(); WidgetsBinding.instance.removeObserver(this); super.dispose(); }
+  @override void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) {ref.invalidate(cyclesProvider); refresh().then((_)=>syncNative());} }
+  @override void dispose() { timer?.cancel(); widgetSub?.cancel(); WidgetsBinding.instance.removeObserver(this); super.dispose(); }
   Future<void> refresh() async { try { await ref.read(repositoryProvider).refresh(); if (mounted && error != null) setState(() => error = null); } catch (e) { if (mounted) setState(() => error = '$e'); } }
-  Future<void> run(Future<void> Function() action) async { try { await action(); } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không thể lưu: $e'))); } }
+  Future<void> run(Future<void> Function() action) async { try { await action(); await syncNative(); } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không thể lưu: $e'))); } }
 
+  Future<void> start() async {
+    await refresh();
+    if(!nativeAndroid||!mounted)return;
+    try{
+      await reminder.init(onResponse:(r)=>openCycle(int.tryParse(r.payload??'')));
+      await widgetEngine.init();
+      widgetSub=HomeWidget.widgetClicked.listen((u)=>openCycle(int.tryParse(u?.queryParameters['id']??'')));
+      final u=await HomeWidget.initiallyLaunchedFromHomeWidget();
+      if(u!=null)await openCycle(int.tryParse(u.queryParameters['id']??''));
+      final launch=await reminder.plugin.getNotificationAppLaunchDetails();
+      if(launch?.didNotificationLaunchApp==true)await openCycle(int.tryParse(launch?.notificationResponse?.payload??''));
+      await syncNative();
+    }catch(e){if(mounted)message('Không thể khởi tạo nhắc nhở/widget: $e');}
+  }
+  Future<void> openCycle(int? id)async{
+    if(id==null||!mounted)return;
+    final items=await ref.read(repositoryProvider).readCycles();
+    if(!mounted)return;
+    for(final i in items){if(i.cycle.id==id&&!i.paid){await payment(i);break;}}
+  }
+  Future<void> syncNative()async{
+    if(!nativeAndroid||syncing||!mounted)return;
+    syncing=true;
+    try{
+      final db=ref.read(databaseProvider);
+      final settings=await ref.read(settingsRepositoryProvider).read();
+      await widgetEngine.sync(db);
+      if(settings['notifications']=='true'){
+        await reminder.sync(db,exact:settings['exact']=='true');
+      }else{await reminder.plugin.cancelAll();}
+    }catch(e){if(mounted)message('Chưa thể cập nhật nhắc nhở/widget: $e');}
+    finally{syncing=false;}
+  }
+  void message(String value)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));
+  Future<void> setPref(String key,String value)async=>run(()=>ref.read(settingsRepositoryProvider).set(key,value));
+  Future<void> exportBackup()async{
+    try{
+      final data=await BackupService(ref.read(databaseProvider)).export();
+      await FilePicker.platform.saveFile(fileName:'VieDay-backup.json',bytes:Uint8List.fromList(utf8.encode(data)),type:FileType.custom,allowedExtensions:['json']);
+    }catch(e){if(mounted)message('Không thể xuất: $e');}
+  }
+  Future<void> importBackup()async{
+    try{
+      final picked=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:true);
+      if(picked==null||!mounted)return;
+      final bytes=picked.files.single.bytes;
+      if(bytes==null)throw const FormatException('Không đọc được tệp');
+      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Khôi phục dữ liệu?'),content:const Text('Dữ liệu hiện tại sẽ được thay thế hoàn toàn. Hãy sao lưu trước khi tiếp tục.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Hủy')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Khôi phục'))]));
+      if(ok!=true||!mounted)return;
+      await run(()async{await BackupService(ref.read(databaseProvider)).restore(utf8.decode(bytes));await ref.read(repositoryProvider).refresh();if(mounted)message('Đã khôi phục dữ liệu');});
+    }catch(e){if(mounted)message('Không thể nhập: $e');}
+  }
+  Future<void> addCategory()async{
+    final controller=TextEditingController();
+    final name=await showDialog<String>(context:context,builder:(c)=>AlertDialog(title:const Text('Danh mục mới'),content:TextField(controller:controller,maxLength:50,decoration:const InputDecoration(labelText:'Tên danh mục')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Hủy')),FilledButton(onPressed:()=>Navigator.pop(c,controller.text.trim()),child:const Text('Thêm'))]));
+    controller.dispose();
+    if(name==null||name.isEmpty||!mounted)return;
+    final db=ref.read(databaseProvider);
+    await run(()async{await db.into(db.categories).insertOnConflictUpdate(CategoriesCompanion.insert(name:name));});
+  }
   @override Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 850;
     final bills = ref.watch(billsProvider);
@@ -72,7 +147,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           Expanded(child: body),
         ])),
       ])),
-      bottomNavigationBar: wide ? null : NavigationBar(selectedIndex: page, onDestinationSelected: (i) => setState(() => page = i), destinations: List.generate(labels.length, (i) => NavigationDestination(icon: Icon(icons[i]), label: labels[i]))),
+      bottomNavigationBar: wide ? null : NavigationBar(labelBehavior:NavigationDestinationLabelBehavior.onlyShowSelected,selectedIndex: page, onDestinationSelected: (i) => setState(() => page = i), destinations: List.generate(labels.length, (i) => NavigationDestination(icon: Icon(icons[i]), label: labels[i]))),
       floatingActionButton: page == 0 || page == 1 ? FloatingActionButton.extended(onPressed: () => editor(), label: const Text('Thêm khoản'), icon: const Icon(Icons.add)) : null,
     );
   }
@@ -84,7 +159,8 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     final month = cycles.where((i) { final d = fromEpoch(i.cycle.dueDay); return d.year == now.year && d.month == now.month; }).toList();
     final paid = month.where((e) => e.paid).fold<int>(0, (s,e)=>s+e.amount);
     final unpaid = month.where((e) => !e.paid).fold<int>(0, (s,e)=>s+e.amount);
-    final pending = cycles.where((i)=>!i.paid).toList();
+    final pending = cycles.where((i)=>!i.paid && (filter==1?i.cycle.dueDay<date:filter==2?true:i.cycle.dueDay<=date+30)).toList();
+    final prefs=ref.watch(settingsProvider).asData?.value??<String,String>{};
     final history = cycles.where((i)=>i.paid).toList()..sort((a,b)=>b.payment!.paidDay.compareTo(a.payment!.paidDay));
     return Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: ListView(
       padding: const EdgeInsets.fromLTRB(24,28,24,100),
@@ -106,6 +182,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           const SizedBox(height: 24),
           Text('Sắp đến hạn', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
+          Wrap(spacing:8,children:[for(final e in ['30 ngày','Quá hạn','Tất cả'].indexed)ChoiceChip(label:Text(e.$2),selected:filter==e.$1,onSelected:(_)=>setState(()=>filter=e.$1))]),
           if (pending.isEmpty) empty('Chưa có khoản phải trả', 'Thêm khoản định kỳ để bắt đầu.', Icons.event_note_outlined),
           for (final item in pending) cycleTile(item, date),
         ],
@@ -120,16 +197,27 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
               if (s=='archive') archive(b);
             }, itemBuilder: (_) => [const PopupMenuItem(value:'edit',child:Text('Sửa')),PopupMenuItem(value:'pause',child:Text(b.paused?'Tiếp tục':'Tạm dừng')),const PopupMenuItem(value:'archive',child:Text('Lưu trữ'))]), isThreeLine:false)),
         ],
-        if (page == 2) ...[
+        if(page==2) CalendarPage(items:cycles,onPay:payment,onUndo:(id)=>run(()=>ref.read(repositoryProvider).undo(id))),
+        if(page==3) AnalyticsPage(items:cycles),
+        if (page == 4) ...[
           const SizedBox(height: 16),
           if (history.isEmpty) empty('Chưa có lịch sử thanh toán','Các giao dịch đã xác nhận sẽ xuất hiện ở đây.', Icons.history),
           for (final i in history) Card(child: ListTile(leading: const Icon(Icons.check_circle_outline), title: Text(i.cycle.billName), subtitle: Text('Đã trả ${dayLabel(i.payment!.paidDay)} · ${money(i.amount)}'), trailing: TextButton(onPressed: ()=>run(()=>ref.read(repositoryProvider).undo(i.cycle.id)),child: const Text('Hoàn tác')))),
         ],
-        if (page == 3) ...[
+        if (page == 5) ...[
           const SizedBox(height: 12),
           Card(child: ListTile(title: const Text('Giao diện'), trailing: DropdownButton<ThemeMode>(value: widget.mode,onChanged: (v){if(v!=null)widget.onTheme(v);}, items: const [DropdownMenuItem(value:ThemeMode.system,child:Text('Hệ thống')),DropdownMenuItem(value:ThemeMode.light,child:Text('Sáng')),DropdownMenuItem(value:ThemeMode.dark,child:Text('Tối'))]))),
           const Card(child: ListTile(leading: Icon(Icons.storage),title: Text('Dữ liệu trên thiết bị'),subtitle: Text('Không đăng nhập, không đồng bộ giữa Web và Android.'))),
-          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.1.0'),subtitle: Text('Bản chuyển đổi Flutter. Thông báo nền và widget Android chưa triển khai.'))),
+          Card(child:SwitchListTile(title:const Text('Thông báo Android'),subtitle:Text(nativeAndroid?'Nhắc ngay cả khi đóng ứng dụng':'Chỉ hỗ trợ trên Android. Web dùng để kiểm thử.'),value:prefs['notifications']=='true',onChanged:!nativeAndroid?null:(v)async{if(v){if(!await reminder.request()){if(mounted)message('Chưa cấp quyền thông báo');return;}}await setPref('notifications',v.toString());})),
+          if(nativeAndroid)Card(child:SwitchListTile(title:const Text('Nhắc chính xác theo giờ'),subtitle:const Text('Nếu không cấp quyền, dùng thời điểm gần đúng.'),value:prefs['exact']=='true',onChanged:(v)async{if(v&&!await reminder.requestExact()){if(mounted)message('Chưa cấp quyền báo thức chính xác');return;}await setPref('exact',v.toString());})),
+          Card(child:ListTile(leading:const Icon(Icons.download),title:const Text('Xuất bản sao lưu'),onTap:exportBackup)),
+          Card(child:ListTile(leading:const Icon(Icons.upload),title:const Text('Khôi phục từ tệp JSON'),onTap:importBackup)),
+          Card(child:ListTile(leading:const Icon(Icons.category_outlined),title:const Text('Thêm danh mục'),onTap:addCategory)),
+          Card(child:SwitchListTile(title:const Text('Hiển thị số tiền trên widget'),value:prefs['widgetMoney']!='false',onChanged:(v)=>setPref('widgetMoney',v.toString()))),
+          Card(child:ListTile(title:const Text('Màu widget'),trailing:DropdownButton<String>(value:const ['367c6a','26374d','705691','a74735'].contains(prefs['widgetColor'])?prefs['widgetColor']:'367c6a',items:[for(final c in ['367c6a','26374d','705691','a74735'])DropdownMenuItem(value:c,child:CircleAvatar(radius:12,backgroundColor:Color(int.parse('ff$c',radix:16))))],onChanged:(v){if(v!=null)setPref('widgetColor',v); }))),
+          Card(child:ListTile(title:const Text('Độ đậm widget'),subtitle:Slider(min:0.3,max:1,divisions:7,value:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble(),onChanged:(v)=>setPref('widgetOpacity',v.toString())))),
+          WidgetPreview(items:cycles,showMoney:prefs['widgetMoney']!='false',color:Color(int.tryParse("ff${prefs['widgetColor']??'367c6a'}",radix:16)??0xff367c6a),opacity:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble()),
+          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.5.0'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
           if (bills.isEmpty && cycles.isEmpty) OutlinedButton.icon(onPressed: demo, icon: const Icon(Icons.science_outlined), label: const Text('Tạo dữ liệu thử nghiệm')),
         ],
       ],
@@ -150,10 +238,13 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     if(result!=null && mounted) await run(()=>ref.read(repositoryProvider).pay(item,result));
   }
   Future<void> editor([Bill? bill]) async {
-    final result=await showDialog<BillInput>(context:context,builder:(_)=>BillEditor(bill:bill));
-    if(result==null || !mounted)return;
     final repo=ref.read(repositoryProvider);
-    await run(()=>bill==null?repo.add(result.name,result.amount,result.date,result.frequency,result.interval,result.category):repo.update(bill,result.name,result.amount,result.category));
+    final existing=bill==null?null:await repo.reminder(bill.id);
+    final categories=ref.read(categoriesProvider).asData?.value.map((e)=>e.name).toList()??[];
+    if(!mounted)return;
+    final result=await showDialog<BillInput>(context:context,builder:(_)=>BillEditor(bill:bill,reminder:existing,categories:[...defaultCategories,...categories]));
+    if(result==null || !mounted)return;
+    await run(()=>bill==null?repo.add(result.name,result.amount,result.date,result.frequency,result.interval,result.category,details:result.details):repo.update(bill,result.name,result.amount,result.category,details:result.details,anchor:result.date,frequency:result.frequency,interval:result.interval));
   }
   Future<void> archive(Bill b) async {
     final confirm=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text('Lưu trữ ${b.name}?'),content:const Text('Các kỳ đã đến hạn và lịch sử được giữ lại.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Hủy')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Lưu trữ'))]));
@@ -169,40 +260,4 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       await repo.add('Tiền nhà',3000000,DateTime.utc(now.year,now.month,1),Frequency.monthly,1,'Nhà ở');
     });
   }
-}
-
-class BillInput {
-  BillInput(this.name,this.amount,this.date,this.frequency,this.interval,this.category);
-  final String name,category;
-  final int amount,interval;
-  final DateTime date;
-  final Frequency frequency;
-}
-class BillEditor extends StatefulWidget {
-  const BillEditor({super.key,this.bill});
-  final Bill? bill;
-  @override State<BillEditor> createState()=>_BillEditorState();
-}
-class _BillEditorState extends State<BillEditor> {
-  final form=GlobalKey<FormState>();
-  late final name=TextEditingController(text:widget.bill?.name??'');
-  late final amount=TextEditingController(text:widget.bill?.amount.toString()??'');
-  late final interval=TextEditingController(text:widget.bill?.interval.toString()??'1');
-  late DateTime date=widget.bill==null?today():fromEpoch(widget.bill!.anchor);
-  late Frequency frequency=widget.bill==null?Frequency.monthly:Frequency.values.byName(widget.bill!.frequency);
-  late String category=widget.bill?.category??'Khác';
-  @override void dispose(){name.dispose();amount.dispose();interval.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.bill==null?'Thêm khoản thanh toán':'Sửa khoản thanh toán'),content: SizedBox(width:420,child: SingleChildScrollView(child:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
-    TextFormField(controller:name,decoration:const InputDecoration(labelText:'Tên khoản thanh toán'),validator:(v)=>v==null||v.trim().isEmpty?'Nhập tên':null),
-    const SizedBox(height:12),
-    TextFormField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Số tiền (VNĐ)'),validator:(v){final a=int.tryParse(v??'');return a==null||a<0?'Nhập số tiền hợp lệ':null;}),
-    const SizedBox(height:12),
-    DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'Danh mục'),items:categories.map((c)=>DropdownMenuItem(value:c,child:Text(c))).toList(),onChanged:(v)=>setState(()=>category=v!)),
-    if(widget.bill==null)...[
-      const SizedBox(height:12),
-      ListTile(contentPadding:EdgeInsets.zero,title:const Text('Ngày thanh toán đầu tiên'),subtitle:Text(DateFormat('dd/MM/yyyy').format(date)),trailing:const Icon(Icons.calendar_today),onTap:()async{final d=await showDatePicker(context:context,initialDate:DateTime(date.year,date.month,date.day),firstDate:DateTime(2000),lastDate:DateTime(2100,12,31));if(d!=null&&mounted)setState(()=>date=dateOnly(d));}),
-      DropdownButtonFormField<Frequency>(initialValue:frequency,decoration:const InputDecoration(labelText:'Chu kỳ'),items:Frequency.values.map((f)=>DropdownMenuItem(value:f,child:Text(f.label))).toList(),onChanged:(v)=>setState(()=>frequency=v!)),
-      if(frequency==Frequency.custom) TextFormField(controller:interval,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Số ngày mỗi kỳ'),validator:(v)=>(int.tryParse(v??'')??0)<1?'Nhập ít nhất 1 ngày':null),
-    ] else const Padding(padding:EdgeInsets.only(top:12),child:Text('Thông tin mới áp dụng cho các kỳ tương lai chưa thanh toán. Chu kỳ giữ nguyên trong bản này.')),
-  ])))),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Hủy')),FilledButton(onPressed:(){if(form.currentState!.validate())Navigator.pop(context,BillInput(name.text,int.parse(amount.text),date,frequency,frequency==Frequency.custom?int.parse(interval.text):1,category));},child:const Text('Lưu'))]);
 }
