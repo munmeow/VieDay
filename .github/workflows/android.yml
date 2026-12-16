@@ -46,8 +46,16 @@ jobs:
           java-version: '17'
       - name: Install pinned Android SDK components
         run: |
-          sdkmanager --version
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -euo pipefail
+          if [[ -f "$ANDROID_HOME/platforms/android-35/android.jar" && -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            echo "Required Android SDK components already installed"
+          else
+            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)
+            test -n "$SDKMANAGER"
+            "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
