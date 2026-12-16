@@ -11,6 +11,24 @@ fi
 cp -a android_native/app/src/main/. android/app/src/main/
 python3 - <<'PY'
 from pathlib import Path
+# home_widget declares a dynamic Glance dependency. Avoid selecting a preview
+# requiring a newer Android Gradle Plugin/compile SDK than Flutter 3.38.
+root=Path('android/build.gradle.kts')
+gradle=root.read_text()
+if 'VieDay stable Glance' not in gradle:
+ root.write_text(gradle+"""
+// VieDay stable Glance for Flutter 3.38 / AGP 8.11 / SDK 36.
+allprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "androidx.glance") {
+                useVersion("1.1.1")
+                because("Use stable Glance compatible with Android SDK 36")
+            }
+        }
+    }
+}
+""")
 p=Path('android/app/build.gradle.kts')
 s=p.read_text()
 if 'isCoreLibraryDesugaringEnabled' not in s:
