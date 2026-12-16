@@ -1,8 +1,9 @@
 # Roadmap
-- Phase 0: Flutter + GitHub CI + Vercel; thay thế Kotlin.
-- Phase 1–2: persistence, payment cycles, bills, history, validation and regression tests.
-- Phase 3: calendar, analytics, forecasts.
-- Phase 4: Android reminders, receivers, AlarmManager/WorkManager, notification permission and timezone; no fake web delivery.
-- Phase 5: native Glance widgets, web preview, durable action queue using the domain payment service.
-- Phase 6: backup and restore, settings, offline web assets.
-- Phase 7–9: variable payments/installments, manual testing, release.
+- [x] Phase 0: Flutter + GitHub CI + Vercel; thay thế Kotlin app cũ.
+- [x] Phase 1–2: lưu trữ, chu kỳ, quản lý khoản, lịch sử.
+- [x] Phase 3: lịch, thống kê, dự báo.
+- [x] Phase 4–5: mã tích hợp native notification + RemoteViews widget và xem trước Web.
+- [x] Phase 6: sao lưu, cài đặt, cache offline.
+- [x] Phase 7: trả góp, số tiền thay đổi, ghi chú, ngày kết thúc.
+- [ ] Phase 8: CI xanh và nghiệm thu Android thật, bao gồm reboot, thay đổi timezone, tiết kiệm pin, tương tác widget.
+- [ ] Phase 9: lập lại cửa sổ nhắc dài hạn tự động, ký release ổn định và phát hành.

@@ -21,6 +21,15 @@ abstract class VieWidget(private val kind: Int): HomeWidgetProvider() {
         val snapshot = try { JSONObject(widgetData.getString("snapshot", "{}") ?: "{}") } catch(e: Exception) { JSONObject() }
         val items = snapshot.optJSONArray("items") ?: JSONArray()
         val showMoney = snapshot.optBoolean("money", true)
+        val all = snapshot.optJSONArray("pending") ?: JSONArray()
+        val month = LocalDate.now().withDayOfMonth(1)
+        var total = 0L
+        var count = 0
+        for (j in 0 until all.length()) {
+            val pending = all.optJSONObject(j) ?: continue
+            val date = LocalDate.ofEpochDay(pending.optLong("date"))
+            if (date.withDayOfMonth(1) == month) { total += pending.optLong("amount"); count++ }
+        }
         val format = NumberFormat.getIntegerInstance(Locale("vi","VN"))
         val color = try { Color.parseColor("#" + snapshot.optString("color","367c6a")) } catch(e: Exception) { Color.rgb(54,124,106) }
         val alpha = (snapshot.optDouble("opacity",1.0).coerceIn(0.35,1.0)*255).toInt()
@@ -29,7 +38,7 @@ abstract class VieWidget(private val kind: Int): HomeWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.vieday_widget)
             views.setInt(R.id.widget_root, "setBackgroundColor", background)
             views.setTextViewText(R.id.widget_title, when(kind){2 -> "Khoản gần nhất";4 -> "Còn phải thanh toán";else -> "Sắp đến hạn"})
-            views.setTextViewText(R.id.widget_total, if(kind==4) (if(showMoney) format.format(snapshot.optLong("total"))+" đ" else "")+" · "+snapshot.optInt("count")+" khoản" else "")
+            views.setTextViewText(R.id.widget_total, if(kind==4) (if(showMoney) format.format(total)+" đ" else "")+" · "+count+" khoản" else "")
             views.setViewVisibility(R.id.widget_total, if(kind==4) View.VISIBLE else View.GONE)
             val rowIds = intArrayOf(R.id.row_1,R.id.row_2,R.id.row_3,R.id.row_4)
             val labelIds = intArrayOf(R.id.text_1,R.id.text_2,R.id.text_3,R.id.text_4)

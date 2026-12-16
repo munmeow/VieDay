@@ -1,28 +1,36 @@
-# VieDay – Flutter
-Ứng dụng quản lý khoản thanh toán định kỳ Android-first và Web Preview. Mã nguồn Flutter thay thế bản Kotlin cũ trên main. Không có backend, tài khoản hoặc đồng bộ thiết bị.
+# VieDay
+Ứng dụng quản lý chi phí và nhắc thanh toán định kỳ, ưu tiên Android, dùng chung UI Flutter với Web.
 
-## Kiến trúc
-- Dart + Material 3 + Riverpod, responsive desktop/mobile.
-- Drift / SQLite: local database trên Android, SQLite WASM trên web.
-- Features: bills, recurrence, dashboard, history; platform services là interface cho native scheduler/widget ở phase sau.
-- Dữ liệu Web và Android độc lập. Web có thể mất dữ liệu nếu xóa storage; chưa đảm bảo khởi động offline, chưa có backup.
-- Bản đầu: thêm, sửa tên/số tiền/danh mục (giữ chu kỳ gốc), tạm dừng/tiếp tục, lưu trữ, trả kỳ, hoàn tác, lịch sử, số liệu theo tháng. Demo là thao tác tùy chọn trong Cài đặt nếu database trống.
-- Xác nhận thanh toán không dời ngày kỳ tiếp theo; quá hạn giữ lại; tính ngày 31 theo mốc gốc; ID kỳ unique theo bill + due_day.
-- Chưa có lịch đầy đủ, thống kê nâng cao, gửi thông báo, widget thực tế, backup hay edit lịch nhắc. Chế độ giao diện chỉ giữ trong phiên.
+**Kiểm thử PC:** https://vieday.vercel.app (không cần cài Flutter hoặc giả lập).
+**APK:** https://github.com/munmeow/VieDay/actions → workflow gần nhất thành công → Artifacts → VieDay-Android.
+
+## Tính năng v0.5
+- Quản lý khoản định kỳ, một lần, trả góp, ngày kết thúc, số tiền biến đổi, tạm dừng, lưu trữ.
+- Xác nhận và hoàn tác, giữ lại khoản quá hạn, không thay đổi kỳ tiếp theo khi trả sớm.
+- Lịch tháng, thống kê theo danh mục/dịch vụ và dự báo 30 ngày.
+- Nhắc Android theo ngày giờ, hoãn 1 giờ/1 ngày, xác nhận qua thông báo.
+- Widget Android 2×2, 4×2, 4×4, tùy chỉnh màu/độ trong suốt/ẩn giá; bản xem trước trên Web.
+- Xuất và khôi phục JSON, theme hệ thống/sáng/tối.
+- Drift/SQLite cục bộ, Web SQLite WASM. Không đăng nhập hay đồng bộ hai thiết bị.
+- Web cache offline sau khi tải lần đầu và service worker cài đặt xong.
 
 ## Build
-Flutter 3.38.5 / Dart 3.10.4, không cần SDK cài trên PC để dùng Vercel.
+Flutter 3.38.5, JDK 17 cho Android.
 ```sh
 bash scripts/prepare.sh
 flutter analyze --no-fatal-infos
 flutter test
 bash scripts/prepare-web.sh
-flutter build web --release
-# Android (Android SDK, JDK 17)
+flutter build web --release --pwa-strategy=none --no-web-resources-cdn
+python3 scripts/offline-web.py
+# Android
 bash scripts/prepare-android.sh
 flutter build apk --debug
 ```
-Script Android sinh host chính thức Flutter; chưa đưa file nhị phân wrapper lên source. Vercel chạy script web, GitHub Actions kiểm thử và xuất Web/APK. Không chuyển dữ liệu Kotlin cũ vì chưa có bản APK ổn định. Muốn cài đè APK giữa các build, cần secret debug signing key cố định (VIEDAY_DEBUG_KEYSTORE_B64); không đưa khóa lên GitHub.
+Android host được sinh từ Flutter template và bổ sung native RemoteViews. CI build cả Web và APK; Vercel triển khai Web. Debug APK cần cùng signing key nếu muốn cập nhật mà giữ dữ liệu (secret tùy chọn VIEDAY_DEBUG_KEYSTORE_B64). Sao lưu trước khi gỡ bản cũ.
 
-## Kiểm thử
-Mở URL Vercel trên PC. Tạo dữ liệu thử trong Cài đặt hoặc nhập khoản mới. Kiểm tra thêm/sửa, thanh toán, hoàn tác, reload trình duyệt, ngày đến hạn và tình trạng quá hạn. APK tải trong Actions.
+## Checklist nghiệm thu
+- PC: thêm kỳ ngày 31, sửa, tạm dừng, trả sớm, hoàn tác, khoản quá hạn, lịch, thống kê, xuất/nhập JSON, reload và offline.
+- Android thật: cấp quyền thông báo; đặt nhắc sau vài phút; đóng app; thử nút nhắc lại và thanh toán; khởi động lại; thêm đủ 3 widget, thử ẩn giá, đổi màu, nhấn vào khoản trả.
+- Widget và thông báo thật không thể kiểm thử đầy đủ trên Web. Android phụ thuộc quyền và hạn chế pin/launcher. Chưa nghiệm thu thiết bị, không coi APK debug là bản release production.
+- Lịch nhắc được chuẩn bị cho 90 ngày và cập nhật khi app chạy/mở lại; lịch dài hạn cần cơ chế tái lập định kỳ không cần mở app.

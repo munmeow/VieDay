@@ -23,6 +23,7 @@ class WidgetEngine{
     final json=jsonEncode({
       'items':items.take(4).map((i)=>{'id':i.cycle.id,'name':i.cycle.billName,'date':i.cycle.dueDay,'amount':i.amount,'variable':i.bill.variableAmount}).toList(),
       'total':monthly.fold<int>(0,(s,i)=>s+i.amount),'count':monthly.length,
+      'pending':items.map((i)=>{'date':i.cycle.dueDay,'amount':i.amount}).toList(),
       'money':settings['widgetMoney']!='false','color':settings['widgetColor']??'367c6a','opacity':double.tryParse(settings['widgetOpacity']??'1')??1,
     });
     await HomeWidget.saveWidgetData<String>('snapshot',json);
@@ -43,6 +44,7 @@ Future<void> widgetAction(Uri? uri)async{
     if(items.isEmpty)return;
     await repo.payById(id);
     await WidgetEngine().sync(db);
-    await ReminderEngine().sync(db);
+    final prefs=await SettingsRepository(db).read();
+    if(prefs['notifications']=='true')await ReminderEngine().sync(db,exact:prefs['exact']=='true');
   }finally{await db.close();}
 }

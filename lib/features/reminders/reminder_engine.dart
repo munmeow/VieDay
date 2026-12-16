@@ -9,6 +9,8 @@ import '../../core/database/database.dart';
 import '../../core/ui/format.dart';
 import '../bills/repository.dart';
 import '../recurrence/recurrence.dart';
+import '../home_widget/widget_engine.dart';
+import '../settings/settings.dart';
 
 bool get nativeAndroid=>!kIsWeb&&defaultTargetPlatform==TargetPlatform.android;
 class ReminderEngine{
@@ -96,6 +98,9 @@ void reminderBackground(NotificationResponse response)async{
     if(response.actionId=='pay'&&!item.bill.variableAmount){
       await repo.payById(id);
       for(final p in await engine.plugin.pendingNotificationRequests()){if(p.payload=='$id')await engine.plugin.cancel(p.id);}
+      await WidgetEngine().sync(db);
+      final prefs=await SettingsRepository(db).read();
+      if(prefs['notifications']=='true')await engine.sync(db,exact:prefs['exact']=='true');
     }else if(response.actionId=='snoozeHour'||response.actionId=='snoozeDay'){
       final duration=response.actionId=='snoozeHour'?const Duration(hours:1):const Duration(days:1);
       await engine.schedule(item,tz.TZDateTime.now(tz.local).add(duration),id*512+510,AndroidScheduleMode.inexactAllowWhileIdle);

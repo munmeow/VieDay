@@ -62,7 +62,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) {ref.invalidate(cyclesProvider); refresh().then((_)=>syncNative());} }
   @override void dispose() { timer?.cancel(); widgetSub?.cancel(); WidgetsBinding.instance.removeObserver(this); super.dispose(); }
-  Future<void> refresh() async { try { await ref.read(repositoryProvider).refresh(); if (mounted && error != null) setState(() => error = null); } catch (e) { if (mounted) setState(() => error = '$e'); } }
+  Future<void> refresh() async { try { await ref.read(repositoryProvider).refresh(); if (mounted) setState(() => error = null); } catch (e) { if (mounted) setState(() => error = '$e'); } }
   Future<void> run(Future<void> Function() action) async { try { await action(); await syncNative(); } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không thể lưu: $e'))); } }
 
   Future<void> start() async {
@@ -191,7 +191,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           const SizedBox(height: 16),
           if (bills.isEmpty) empty('Chưa có khoản thanh toán','Nhấn Thêm khoản để bắt đầu.', Icons.receipt_long_outlined),
           for (final b in bills) Card(child: ListTile(
-            leading: CircleAvatar(child: Icon(categoryIcon(b.category))), title: Text(b.name), subtitle: Text('${Frequency.values.byName(b.frequency).label} · ${b.paused?'Tạm dừng':b.category}'), trailing: PopupMenuButton<String>(onSelected: (s) {
+            leading: CircleAvatar(child: Icon(categoryIcon(b.category))), title: Text(b.name), subtitle: Text('${money(b.amount)} · ${Frequency.values.byName(b.frequency).label} · ${b.paused?'Tạm dừng':b.category}${b.autoDebit?' · Tự động':''}'), trailing: PopupMenuButton<String>(onSelected: (s) {
               if (s=='edit') editor(b);
               if (s=='pause') run(()=>ref.read(repositoryProvider).pause(b,!b.paused));
               if (s=='archive') archive(b);
@@ -228,8 +228,12 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   IconData categoryIcon(String name) => switch(name){'Nhà ở'=>Icons.home_outlined,'Giải trí'=>Icons.play_circle_outline,'Internet'=>Icons.wifi,'Điện nước'=>Icons.bolt,'Trả góp'=>Icons.credit_card,'Học tập'=>Icons.school_outlined,_=>Icons.receipt_long_outlined};
   Widget cycleTile(CycleItem i,int date) {
     final delta=i.cycle.dueDay-date;
-    final status=delta<0?'Quá hạn ${-delta} ngày':delta==0?'Đến hạn hôm nay':'Còn $delta ngày';
-    return Card(child: ListTile(leading: CircleAvatar(child: Icon(categoryIcon(i.cycle.category))),title:Text(i.cycle.billName), subtitle:Text('${dayLabel(i.cycle.dueDay)} · $status'),trailing: Row(mainAxisSize: MainAxisSize.min,children:[Text(money(i.amount),style:const TextStyle(fontWeight:FontWeight.w600)),IconButton(tooltip:'Xác nhận thanh toán',onPressed:()=>payment(i),icon: const Icon(Icons.check_circle_outline))])));
+    final matching=ref.watch(remindersProvider).asData?.value.where((r)=>r.billId==i.bill.id).toList()??[];
+    final offsets=matching.isEmpty?null:matching.first;
+    final urgent=offsets!=null&&offsets.enabled&&parseOffsets(offsets.offsets).any((o)=>o>=delta);
+    final status=delta<0?'Quá hạn ${-delta} ngày':delta==0?'Đến hạn hôm nay':urgent?'Sắp đến hạn · $delta ngày':'Còn $delta ngày';
+    final color=delta<0?Theme.of(context).colorScheme.error:urgent?Theme.of(context).colorScheme.tertiary:null;
+    return Card(child: ListTile(leading: CircleAvatar(child: Icon(categoryIcon(i.cycle.category))),title:Text(i.cycle.billName), subtitle:Text('${dayLabel(i.cycle.dueDay)} · $status',style:TextStyle(color:color)),trailing: Row(mainAxisSize: MainAxisSize.min,children:[Text(money(i.amount),style:const TextStyle(fontWeight:FontWeight.w600)),IconButton(tooltip:'Xác nhận thanh toán',onPressed:()=>payment(i),icon: const Icon(Icons.check_circle_outline))])));
   }
   Future<void> payment(CycleItem item) async {
     final controller=TextEditingController(text:item.amount.toString());
