@@ -1,0 +1,21 @@
+name: vieday
+description: Offline-first recurring payment tracker for Android and Web.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: 2.6.1
+  drift: 2.28.2
+  drift_flutter: 0.2.7
+  intl: 0.20.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  drift_dev: 2.28.2
+  build_runner: '>=2.4.15 <3.0.0'
+  flutter_lints: 5.0.0
+flutter:
+  uses-material-design: true

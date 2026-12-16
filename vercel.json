@@ -1,0 +1,13 @@
+{
+  "framework": null,
+  "installCommand": "echo 'Flutter dependencies are installed by the build script'",
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "outputDirectory": "build/web",
+  "headers": [
+    {"source": "/(.*)", "headers": [
+      {"key": "Cross-Origin-Opener-Policy", "value": "same-origin"},
+      {"key": "Cross-Origin-Embedder-Policy", "value": "credentialless"}
+    ]},
+    {"source": "/sqlite3.wasm", "headers": [{"key": "Content-Type", "value": "application/wasm"}]}
+  ]
+}
