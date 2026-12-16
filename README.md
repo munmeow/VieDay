@@ -33,4 +33,4 @@ Android host được sinh từ Flutter template và bổ sung native RemoteView
 - PC: thêm kỳ ngày 31, sửa, tạm dừng, trả sớm, hoàn tác, khoản quá hạn, lịch, thống kê, xuất/nhập JSON, reload và offline.
 - Android thật: cấp quyền thông báo; đặt nhắc sau vài phút; đóng app; thử nút nhắc lại và thanh toán; khởi động lại; thêm đủ 3 widget, thử ẩn giá, đổi màu, nhấn vào khoản trả.
 - Widget và thông báo thật không thể kiểm thử đầy đủ trên Web. Android phụ thuộc quyền và hạn chế pin/launcher. Chưa nghiệm thu thiết bị, không coi APK debug là bản release production.
-- Lịch nhắc được chuẩn bị cho 90 ngày và cập nhật khi app chạy/mở lại; lịch dài hạn cần cơ chế tái lập định kỳ không cần mở app.
+- Lịch nhắc được chuẩn bị cho 90 ngày và cập nhật khi app chạy/mở lại cùng WorkManager định kỳ (6 giờ, thời điểm thực tế tùy hệ điều hành). Cần nghiệm thu tác vụ nền trên thiết bị thật.

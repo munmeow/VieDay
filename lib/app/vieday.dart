@@ -11,6 +11,7 @@ import '../features/calendar/calendar_page.dart';
 import '../features/analytics/analytics_page.dart';
 import '../features/backup/backup.dart';
 import '../features/reminders/reminder_engine.dart';
+import '../features/reminders/background_refresh.dart';
 import '../features/home_widget/widget_engine.dart';
 import '../features/home_widget/widget_preview.dart';
 import '../core/database/database.dart';
@@ -71,6 +72,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     try{
       await reminder.init(onResponse:(r)=>openCycle(int.tryParse(r.payload??'')));
       await widgetEngine.init();
+      await startBackgroundRefresh();
       widgetSub=HomeWidget.widgetClicked.listen((u)=>openCycle(int.tryParse(u?.queryParameters['id']??'')));
       final u=await HomeWidget.initiallyLaunchedFromHomeWidget();
       if(u!=null)await openCycle(int.tryParse(u.queryParameters['id']??''));
