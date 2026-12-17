@@ -8,3 +8,7 @@
 - [ ] Phase 8: CI xanh và nghiệm thu Android thật, bao gồm reboot, thay đổi timezone, tiết kiệm pin, tương tác widget.
 - [x] Tích hợp WorkManager tái lập cửa sổ nhắc dài hạn.
 - [ ] Phase 9: nghiệm thu tác vụ nền, ký release ổn định và phát hành.
+
+- [x] v0.7: mẫu thanh toán nhanh, biểu tượng dịch vụ, chi tiết từng khoản.
+- [ ] v0.8: tiến độ trả góp, dự báo chi phí và thống kê nâng cao.
+- [ ] v0.9: nghiệm thu nhắc nhở/widget và tối ưu mobile.

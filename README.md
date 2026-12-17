@@ -4,7 +4,7 @@
 **Kiểm thử PC:** https://vieday.vercel.app (không cần cài Flutter hoặc giả lập).
 **APK:** https://github.com/munmeow/VieDay/actions → workflow gần nhất thành công → Artifacts → VieDay-Android.
 
-## Tính năng v0.6.1
+## Tính năng v0.7.0
 - Quản lý khoản định kỳ, một lần, trả góp, ngày kết thúc, số tiền biến đổi, tạm dừng, lưu trữ.
 - Xác nhận và hoàn tác, giữ lại khoản quá hạn, không thay đổi kỳ tiếp theo khi trả sớm.
 - Lịch tháng, thống kê theo danh mục/dịch vụ và dự báo 30 ngày.
@@ -24,6 +24,12 @@
 - Chọn danh mục qua danh sách tìm kiếm không dấu. 22 danh mục mặc định, gợi ý theo tên offline; giữ lựa chọn thủ công và danh mục cũ.
 - Nhập VNĐ có phân cách hàng nghìn và đơn vị đ, cả số tiền dự kiến lẫn số tiền thực trả.
 - Menu tác vụ và xác nhận thanh toán dạng bottom sheet trên di động.
+
+## Cập nhật v0.7.0
+- 29 mẫu khoản thanh toán offline có thể tìm kiếm; điền tên, danh mục và chu kỳ, không tự điền giá hoặc ngày.
+- Icon nhận diện dịch vụ theo tên/biệt danh, fallback icon danh mục; không cần ảnh hoặc kết nối mạng.
+- Nhấn vào một khoản từ trang chủ, danh sách, lịch và lịch sử để xem chi tiết, chỉnh sửa, trả tiền hoặc hoàn tác.
+- Chi tiết hiển thị tổng thực trả, tổng quá hạn, kỳ tiếp theo, lịch sử và kỳ chưa trả. Dữ liệu cập nhật theo database, không đổi schema.
 
 ## Build
 Flutter 3.38.5, JDK 17 cho Android.

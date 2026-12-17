@@ -16,3 +16,7 @@ final remindersProvider = StreamProvider((ref) => ref.watch(repositoryProvider).
 final categoriesProvider = StreamProvider((ref) => ref.watch(databaseProvider).select(ref.watch(databaseProvider).categories).watch());
 final settingsRepositoryProvider=Provider((ref)=>SettingsRepository(ref.watch(databaseProvider)));
 final settingsProvider=StreamProvider((ref)=>ref.watch(settingsRepositoryProvider).watch());
+
+// A single bill stays observable even when it is archived and hidden from
+// the active bill list.
+final billDetailProvider=StreamProvider.autoDispose.family<Bill?,int>((ref,id)=>ref.watch(repositoryProvider).watchBill(id));

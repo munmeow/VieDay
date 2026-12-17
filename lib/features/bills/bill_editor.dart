@@ -6,6 +6,7 @@ import '../../core/ui/choice_picker.dart';
 import '../../core/ui/money_input.dart';
 import 'categories.dart';
 import 'category_icons.dart';
+import 'bill_templates.dart';
 import '../recurrence/recurrence.dart';
 import 'bill_details.dart';
 import 'repository.dart';
@@ -40,14 +41,28 @@ class _BillEditorState extends State<BillEditor> {
   late Frequency frequency=widget.bill==null?Frequency.monthly:Frequency.values.byName(widget.bill!.frequency);
   late String category=widget.bill?.category??'Khác';
   late bool manualCategory=widget.bill!=null;
-  String? get suggested=>suggestCategory(name.text);
+  String? get suggested=>suggestedBillCategory(name.text);
   late bool advanced=widget.bill!=null&&(widget.bill!.endDay!=null||widget.bill!.installmentCount!=null||
       widget.bill!.variableAmount||widget.bill!.autoDebit||widget.bill!.splitCount!=1||
       widget.bill!.method.isNotEmpty||widget.bill!.note.isNotEmpty);
   bool reminderExpanded=false;
   void onNameChanged(String value) {
     setState((){
-      if(!manualCategory)category=suggestCategory(value)??'Khác';
+      if(!manualCategory)category=suggestedBillCategory(value)??'Khác';
+    });
+  }
+  Future<void> chooseTemplate() async {
+    FocusScope.of(context).unfocus();
+    final preset=await showVieChoice<BillTemplate>(context,title:'Mẫu khoản thanh toán',
+      options:billTemplates,selected:templateForName(name.text),
+      label:(value)=>'${value.name} · ${value.category}',icon:(value)=>value.icon,
+      normalize:normalizeCategoryText,searchText:(value)=>value.searchText,searchHint:'Tìm dịch vụ hoặc danh mục');
+    if(preset!=null&&mounted)setState((){
+      name.text=preset.name;
+      category=preset.category;
+      frequency=preset.frequency;
+      manualCategory=false;
+      interval.text='1';
     });
   }
   Future<void> chooseCategory() async {
@@ -84,9 +99,13 @@ class _BillEditorState extends State<BillEditor> {
       keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
       padding:EdgeInsets.fromLTRB(compact?20:28,8,compact?20:28,28),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(widget.bill==null)Align(alignment:Alignment.centerLeft,child:OutlinedButton.icon(
+        key:const Key('choose-template'),onPressed:chooseTemplate,icon:const Icon(Icons.playlist_add),
+        label:const Text('Chọn mẫu thanh toán'),
+      )),
       const VieSection('Thông tin cơ bản'),
       TextFormField(key:const Key('bill-name'),controller:name,onChanged:onNameChanged,maxLength:120,
-        textInputAction:TextInputAction.next,decoration:const InputDecoration(labelText:'Tên khoản thanh toán',counterText:''),
+        textInputAction:TextInputAction.next,decoration:InputDecoration(labelText:'Tên khoản thanh toán',counterText:'',prefixIcon:templateForName(name.text)==null?null:Icon(templateForName(name.text)!.icon)),
         validator:(v)=>v==null||v.trim().isEmpty?'Nhập tên':null),
       const SizedBox(height:16),
       TextFormField(key:const Key('bill-amount'),controller:amount,keyboardType:TextInputType.number,

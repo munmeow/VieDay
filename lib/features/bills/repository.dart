@@ -18,6 +18,7 @@ class BillRepository {
   DateTime get now => dateOnly(_clock());
   static const horizonDays = 90;
 
+  Stream<Bill?> watchBill(int id) => (db.select(db.bills)..where((b)=>b.id.equals(id))).watchSingleOrNull();
   Stream<List<Bill>> watchBills() => (db.select(db.bills)..where((t) => t.archived.equals(false))..orderBy([(t) => OrderingTerm.asc(t.name)])).watch();
   Stream<List<CycleItem>> watchCycles() => _query().watch().map(_items);
   Future<List<CycleItem>> readCycles() async => _items(await _query().get());

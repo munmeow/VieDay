@@ -100,4 +100,20 @@ void main() {
     expect(result?.category,'Điện thoại');
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Template fills fields without assuming a price',(tester)async{
+    await tester.binding.setSurfaceSize(const Size(375,800));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(theme:VieTheme.build(Brightness.light),home:const BillEditor()));
+    await tester.tap(find.byKey(const Key('choose-template')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField,'Tìm dịch vụ hoặc danh mục'),'icloud');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('iCloud+ · Lưu trữ đám mây'));
+    await tester.pumpAndSettle();
+    expect(find.text('iCloud+'),findsOneWidget);
+    expect(find.text('Lưu trữ đám mây'),findsOneWidget);
+    final input=tester.widget<TextFormField>(find.byKey(const Key('bill-amount')));
+    expect(input.controller!.text,isEmpty);
+    expect(tester.takeException(),isNull);
+  });
 }
