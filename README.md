@@ -31,6 +31,9 @@
 - Nhấn vào một khoản từ trang chủ, danh sách, lịch và lịch sử để xem chi tiết, chỉnh sửa, trả tiền hoặc hoàn tác.
 - Chi tiết hiển thị tổng thực trả, tổng quá hạn, kỳ tiếp theo, lịch sử và kỳ chưa trả. Dữ liệu cập nhật theo database, không đổi schema.
 
+## Cập nhật v0.7.1
+- Mascot bò sữa cho icon Android, favicon/PWA, thanh tiêu đề và loading Web/Flutter. Hiệu ứng chuyển động nhẹ, tôn trọng thiết lập giảm chuyển động.
+
 ## Build
 Flutter 3.38.5, JDK 17 cho Android.
 ```sh

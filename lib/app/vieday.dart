@@ -9,6 +9,7 @@ import '../core/ui/format.dart';
 import '../core/ui/choice_picker.dart';
 import '../features/bills/payment_editor.dart';
 import '../core/ui/vie_theme.dart';
+import '../core/ui/vie_brand.dart';
 import '../core/ui/vie_components.dart';
 import '../features/bills/bill_editor.dart';
 import '../features/bills/categories.dart';
@@ -139,8 +140,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   void navigate(int index)=>setState(()=>page=index);
 
   Widget brand(BuildContext context)=>Row(mainAxisSize:MainAxisSize.min,children:[
-    Container(width:38,height:38,decoration:BoxDecoration(color:Theme.of(context).colorScheme.primary,borderRadius:BorderRadius.circular(12)),
-      child:Icon(Icons.event_available_rounded,color:Theme.of(context).colorScheme.onPrimary,size:23)),
+    const VieCow(size:38),
     const SizedBox(width:10),
     Text('VieDay',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontSize:22,letterSpacing:-.6)),
   ]);
@@ -199,7 +199,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       floatingActionButton: !wide&&(page==0||page==1) ? FloatingActionButton.extended(onPressed:()=>editor(), label:const Text('Thêm khoản'),icon:const Icon(Icons.add)) : null,
     );
   }
-  Widget loading() => const Center(child: CircularProgressIndicator());
+  Widget loading() => const CowLoading();
   Widget problem(Object e) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Không thể mở dữ liệu. $e')));
   Widget content(List<Bill> bills, List<CycleItem> cycles) {
     final now = today();
@@ -274,7 +274,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           Card(child:ListTile(title:const Text('Màu widget'),trailing:DropdownButton<String>(value:const ['367c6a','26374d','705691','a74735'].contains(prefs['widgetColor'])?prefs['widgetColor']:'367c6a',items:[for(final c in ['367c6a','26374d','705691','a74735'])DropdownMenuItem(value:c,child:CircleAvatar(radius:12,backgroundColor:Color(int.parse('ff$c',radix:16))))],onChanged:(v){if(v!=null)setPref('widgetColor',v); }))),
           Card(child:ListTile(title:const Text('Độ đậm widget'),subtitle:Slider(min:0.3,max:1,divisions:7,value:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble(),onChanged:(v)=>setPref('widgetOpacity',v.toString())))),
           WidgetPreview(items:cycles,showMoney:prefs['widgetMoney']!='false',color:Color(int.tryParse("ff${prefs['widgetColor']??'367c6a'}",radix:16)??0xff367c6a),opacity:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble()),
-          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.7.0'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
+          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.7.1'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
           if (bills.isEmpty && cycles.isEmpty) OutlinedButton.icon(onPressed: demo, icon: const Icon(Icons.science_outlined), label: const Text('Tạo dữ liệu thử nghiệm')),
         ],
       ],

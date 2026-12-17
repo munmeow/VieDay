@@ -5,6 +5,7 @@ import '../../core/database/database.dart';
 import '../../core/ui/format.dart';
 import '../../core/ui/vie_components.dart';
 import '../../core/ui/vie_theme.dart';
+import '../../core/ui/vie_brand.dart';
 import '../recurrence/recurrence.dart';
 import 'bill_detail_summary.dart';
 import 'bill_templates.dart';
@@ -23,10 +24,10 @@ class BillDetailPage extends ConsumerWidget {
     return Scaffold(
       appBar:AppBar(title:const Text('Chi tiết khoản thanh toán')),
       body:bill.when(
-        loading:()=>const Center(child:CircularProgressIndicator()),
+        loading:()=>const CowLoading(),
         error:(e,_)=>const Center(child:Text('Không thể tải khoản thanh toán.')),
         data:(b)=>b==null?const Center(child:Text('Khoản thanh toán không còn tồn tại.')):cycles.when(
-          loading:()=>const Center(child:CircularProgressIndicator()),
+          loading:()=>const CowLoading(),
           error:(e,_)=>const Center(child:Text('Không thể tải các kỳ thanh toán.')),
           data:(items)=>BillDetailContent(
             bill:b,items:items.where((i)=>i.cycle.billId==billId).toList(),
