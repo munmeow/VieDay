@@ -3,6 +3,7 @@ import '../../core/ui/format.dart';
 import '../../core/ui/vie_theme.dart';
 import '../../core/ui/vie_components.dart';
 import '../bills/repository.dart';
+import '../bills/category_icons.dart';
 import '../recurrence/recurrence.dart';
 import 'analytics.dart';
 
@@ -44,7 +45,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>{
       const VieSection('Chi phí theo danh mục'),
       ViePanel(child:groups.isEmpty?const Text('Chưa có dữ liệu trong tháng.'):Column(children:[
         for(final e in groups.entries)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(e.key,style:Theme.of(context).textTheme.titleMedium),
+          Row(children:[VieIcon(categoryIcon(e.key),size:36),const SizedBox(width:10),Expanded(child:Text(e.key,style:Theme.of(context).textTheme.titleMedium))]),
           const SizedBox(height:4),
           Row(children:[Expanded(child:Text(money(e.value),style:VieTheme.amount(context,size:16))),Text(t.total==0?'0%':'${(e.value/t.total*100).toStringAsFixed(1)}%')]),
           const SizedBox(height:8),

@@ -5,6 +5,7 @@ import '../../core/ui/vie_components.dart';
 import '../../core/ui/choice_picker.dart';
 import '../../core/ui/money_input.dart';
 import 'categories.dart';
+import 'category_icons.dart';
 import '../recurrence/recurrence.dart';
 import 'bill_details.dart';
 import 'repository.dart';
@@ -53,7 +54,7 @@ class _BillEditorState extends State<BillEditor> {
     FocusScope.of(context).unfocus();
     final result=await showVieChoice<String>(context,title:'Chọn danh mục',
       options:{...defaultCategories,...widget.categories,category}.toList(),selected:category,
-      label:(value)=>value,normalize:normalizeCategoryText);
+      label:(value)=>value,normalize:normalizeCategoryText,icon:categoryIcon);
     if(result!=null&&mounted)setState((){category=result;manualCategory=true;});
   }
   Future<void> chooseFrequency() async {
@@ -85,7 +86,7 @@ class _BillEditorState extends State<BillEditor> {
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       const VieSection('Thông tin cơ bản'),
       TextFormField(key:const Key('bill-name'),controller:name,onChanged:onNameChanged,maxLength:120,
-        textInputAction:TextInputAction.next,decoration:const InputDecoration(labelText:'Tên khoản thanh toán',hintText:'Ví dụ: Netflix',counterText:''),
+        textInputAction:TextInputAction.next,decoration:const InputDecoration(labelText:'Tên khoản thanh toán',counterText:''),
         validator:(v)=>v==null||v.trim().isEmpty?'Nhập tên':null),
       const SizedBox(height:16),
       TextFormField(key:const Key('bill-amount'),controller:amount,keyboardType:TextInputType.number,
@@ -93,10 +94,10 @@ class _BillEditorState extends State<BillEditor> {
         decoration:const InputDecoration(labelText:'Số tiền dự kiến',hintText:'0',suffixText:'đ'),
         validator:(v)=>parseMoneyInput(v??'')==null?'Nhập số tiền hợp lệ':null),
       const SizedBox(height:16),
-      choiceField('Danh mục',category,Icons.category_outlined,chooseCategory),
+      choiceField('Danh mục',category,categoryIcon(category),chooseCategory),
       if(suggested!=null&&suggested!=category)
         Align(alignment:Alignment.centerLeft,child:ActionChip(
-          avatar:const Icon(Icons.auto_awesome_outlined,size:18),
+          avatar:Icon(categoryIcon(suggested!),size:18),
           label:Text('Gợi ý: $suggested'),
           onPressed:()=>setState((){category=suggested!;manualCategory=true;}),
         ))

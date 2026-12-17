@@ -12,6 +12,7 @@ import '../core/ui/vie_theme.dart';
 import '../core/ui/vie_components.dart';
 import '../features/bills/bill_editor.dart';
 import '../features/bills/categories.dart';
+import '../features/bills/category_icons.dart';
 import '../features/calendar/calendar_page.dart';
 import '../features/analytics/analytics_page.dart';
 import '../features/backup/backup.dart';
@@ -272,7 +273,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           Card(child:ListTile(title:const Text('Màu widget'),trailing:DropdownButton<String>(value:const ['367c6a','26374d','705691','a74735'].contains(prefs['widgetColor'])?prefs['widgetColor']:'367c6a',items:[for(final c in ['367c6a','26374d','705691','a74735'])DropdownMenuItem(value:c,child:CircleAvatar(radius:12,backgroundColor:Color(int.parse('ff$c',radix:16))))],onChanged:(v){if(v!=null)setPref('widgetColor',v); }))),
           Card(child:ListTile(title:const Text('Độ đậm widget'),subtitle:Slider(min:0.3,max:1,divisions:7,value:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble(),onChanged:(v)=>setPref('widgetOpacity',v.toString())))),
           WidgetPreview(items:cycles,showMoney:prefs['widgetMoney']!='false',color:Color(int.tryParse("ff${prefs['widgetColor']??'367c6a'}",radix:16)??0xff367c6a),opacity:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble()),
-          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.6.1'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
+          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.6.2'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
           if (bills.isEmpty && cycles.isEmpty) OutlinedButton.icon(onPressed: demo, icon: const Icon(Icons.science_outlined), label: const Text('Tạo dữ liệu thử nghiệm')),
         ],
       ],
@@ -330,16 +331,6 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     VieIcon(icon,size:56),const SizedBox(height:16),Text(title,style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),
     const SizedBox(height:8),Text(message,textAlign:TextAlign.center,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)),
   ]));
-  IconData categoryIcon(String name)=>switch(name){
-    'Nhà ở'=>Icons.home_outlined,'Giải trí'=>Icons.play_circle_outline,'Internet'=>Icons.wifi,
-    'Điện nước'=>Icons.bolt_outlined,'Trả góp'||'Vay & tín dụng'||'Phí ngân hàng'=>Icons.credit_card,
-    'Học tập'=>Icons.school_outlined,'Điện thoại'=>Icons.smartphone,
-    'Phần mềm & AI'=>Icons.computer,'Lưu trữ đám mây'=>Icons.cloud_outlined,'Game'=>Icons.sports_esports_outlined,
-    'Bảo hiểm'=>Icons.shield_outlined,'Y tế & sức khỏe'=>Icons.medical_services_outlined,
-    'Thể thao'=>Icons.fitness_center,'Di chuyển'=>Icons.directions_car_outlined,
-    'Mua sắm'=>Icons.shopping_bag_outlined,'Gia đình'=>Icons.people_outline,
-    'Công việc & kinh doanh'=>Icons.work_outline,'Từ thiện'=>Icons.favorite_border,
-    'Thuế & phí'=>Icons.request_quote_outlined,_=>Icons.receipt_long_outlined};
   Widget billMenu(Bill b){
     if(compactLayout(context))return IconButton(tooltip:'Tùy chọn khoản thanh toán',icon:const Icon(Icons.more_vert),
       onPressed:()async{

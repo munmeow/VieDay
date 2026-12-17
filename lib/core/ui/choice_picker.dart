@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'vie_components.dart';
 
 bool compactLayout(BuildContext context) => MediaQuery.sizeOf(context).width < 700;
 
@@ -6,8 +7,9 @@ Future<T?> showVieChoice<T>(BuildContext context, {
   required String title, required List<T> options, required T selected,
   required String Function(T) label,
   String Function(String)? normalize,
+  IconData Function(T)? icon,
 }) {
-  final picker = _ChoiceList<T>(title:title,options:options,selected:selected,label:label,normalize:normalize);
+  final picker = _ChoiceList<T>(title:title,options:options,selected:selected,label:label,normalize:normalize,icon:icon);
   if (compactLayout(context)) {
     return showModalBottomSheet<T>(context:context,isScrollControlled:true,useSafeArea:true,showDragHandle:true,
       builder:(c)=>AnimatedPadding(
@@ -26,12 +28,13 @@ Future<T?> showVieChoice<T>(BuildContext context, {
 }
 
 class _ChoiceList<T> extends StatefulWidget {
-  const _ChoiceList({required this.title,required this.options,required this.selected,required this.label,this.normalize});
+  const _ChoiceList({required this.title,required this.options,required this.selected,required this.label,this.normalize,this.icon});
   final String title;
   final List<T> options;
   final T selected;
   final String Function(T) label;
   final String Function(String)? normalize;
+  final IconData Function(T)? icon;
   @override State<_ChoiceList<T>> createState()=>_ChoiceListState<T>();
 }
 
@@ -53,7 +56,8 @@ class _ChoiceListState<T> extends State<_ChoiceList<T>> {
         padding:const EdgeInsets.only(bottom:12),itemCount:filtered.length,itemBuilder:(c,i){
           final value=filtered[i];
           final selected=value==widget.selected;
-          return ListTile(title:Text(widget.label(value)),selected:selected,
+          return ListTile(leading:widget.icon==null?null:VieIcon(widget.icon!(value),size:40),
+            title:Text(widget.label(value)),selected:selected,
             trailing:selected?Icon(Icons.check_circle,color:Theme.of(context).colorScheme.primary):const Icon(Icons.radio_button_unchecked),
             onTap:()=>Navigator.pop(context,value));
         },
