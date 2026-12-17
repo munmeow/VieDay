@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:home_widget/home_widget.dart';
 import '../core/ui/format.dart';
+import '../core/ui/vie_theme.dart';
+import '../core/ui/vie_components.dart';
 import '../features/bills/bill_editor.dart';
 import '../features/calendar/calendar_page.dart';
 import '../features/analytics/analytics_page.dart';
@@ -31,8 +33,8 @@ class _VieDayState extends ConsumerState<VieDay> {
     final mode=ThemeMode.values.firstWhere((m)=>m.name==selected,orElse:()=>ThemeMode.system);
     return MaterialApp(
     title: 'VieDay', debugShowCheckedModeBanner: false, themeMode: mode,
-    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff367c6a))),
-    darkTheme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff81c7b1), brightness: Brightness.dark)),
+    theme: VieTheme.build(Brightness.light),
+    darkTheme: VieTheme.build(Brightness.dark),
     home: Shell(mode: mode, onTheme: (value) => ref.read(settingsRepositoryProvider).set('theme',value.name)),
   );
   }
@@ -52,6 +54,8 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   StreamSubscription<Uri?>? widgetSub;
   bool syncing=false;
   int filter=0;
+  String billSearch="";
+  int billFilter=0;
   static const labels = ['Tổng quan','Khoản trả','Lịch','Thống kê','Lịch sử','Cài đặt'];
   static const icons = [Icons.dashboard_outlined,Icons.receipt_long_outlined,Icons.calendar_month_outlined,Icons.bar_chart_outlined,Icons.history,Icons.settings_outlined];
   @override
@@ -127,30 +131,67 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     final db=ref.read(databaseProvider);
     await run(()async{await db.into(db.categories).insertOnConflictUpdate(CategoriesCompanion.insert(name:name));});
   }
+  void navigate(int index)=>setState(()=>page=index);
+
+  Widget brand(BuildContext context)=>Row(mainAxisSize:MainAxisSize.min,children:[
+    Container(width:38,height:38,decoration:BoxDecoration(color:Theme.of(context).colorScheme.primary,borderRadius:BorderRadius.circular(12)),
+      child:Icon(Icons.event_available_rounded,color:Theme.of(context).colorScheme.onPrimary,size:23)),
+    const SizedBox(width:10),
+    Text('VieDay',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontSize:22,letterSpacing:-.6)),
+  ]);
+  Widget sidebar(BuildContext context){
+    final colors=Theme.of(context).colorScheme;
+    return SizedBox(width:240,child:Material(color:colors.surface,child:SafeArea(
+      child:Padding(padding:const EdgeInsets.fromLTRB(16,24,16,16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Padding(padding:const EdgeInsets.only(left:8,bottom:28),child:brand(context)),
+        Expanded(child:ListView(padding:EdgeInsets.zero,children:[
+          for(var i=0;i<labels.length;i++)Padding(padding:const EdgeInsets.only(bottom:6),
+            child:Semantics(selected:page==i,button:true,child:Material(
+              color:page==i?colors.primaryContainer:Colors.transparent,
+              borderRadius:BorderRadius.circular(12),child:InkWell(
+                borderRadius:BorderRadius.circular(12),onTap:()=>navigate(i),
+                child:Padding(padding:const EdgeInsets.symmetric(vertical:15,horizontal:13),child:Row(children:[
+                  Icon(icons[i],size:23,color:page==i?colors.onPrimaryContainer:colors.onSurfaceVariant),
+                  const SizedBox(width:12),
+                  Expanded(child:Text(labels[i],style:TextStyle(fontWeight:page==i?FontWeight.w700:FontWeight.w500,color:page==i?colors.onPrimaryContainer:colors.onSurfaceVariant))),
+                ])),
+              ),
+            ))),
+        ])),
+        const Divider(),
+        Padding(padding:const EdgeInsets.fromLTRB(8,16,8,4),child:Row(children:[
+          Icon(Icons.lock_outline,size:18,color:VieTheme.success(context)),const SizedBox(width:8),
+          Expanded(child:Text('Dữ liệu trên thiết bị',style:Theme.of(context).textTheme.bodySmall)),
+        ])),
+      ])),
+    )));
+  }
   @override Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 850;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     final bills = ref.watch(billsProvider);
     final cycles = ref.watch(cyclesProvider);
     final body = cycles.when(data: (items) => bills.when(data: (all) => content(all, items), error: (e,_) => problem(e), loading: loading), error: (e,_) => problem(e), loading: loading);
-    final navigation = NavigationRail(
-      extended: true, minExtendedWidth: 200, selectedIndex: page,
-      leading: Padding(padding: const EdgeInsets.fromLTRB(10,16,10,25), child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.event_available, color: Theme.of(context).colorScheme.primary, size: 30), const SizedBox(width: 10),
-        Text('VieDay', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold))])),
-      destinations: List.generate(labels.length, (i) => NavigationRailDestination(icon: Icon(icons[i]), label: Text(labels[i]))),
-      onDestinationSelected: (i) => setState(() => page = i),
-    );
+    const mobilePages=[0,1,2,3,5];
+    final mobileSelected=page==4?4:mobilePages.indexOf(page);
     return Scaffold(
-      appBar: wide ? null : AppBar(title: const Text('VieDay', style: TextStyle(fontWeight: FontWeight.bold)), actions: [IconButton(onPressed: refresh, icon: const Icon(Icons.refresh), tooltip: 'Làm mới')]),
+      appBar: wide ? null : AppBar(
+        title:brand(context),
+        actions:[if(page==4)IconButton(onPressed:()=>navigate(5),icon:const Icon(Icons.arrow_back),tooltip:'Về cài đặt'),
+          IconButton(onPressed:refresh,icon:const Icon(Icons.refresh),tooltip:'Làm mới')],
+      ),
       body: SafeArea(child: Row(children: [
-        if (wide) ...[navigation, const VerticalDivider(width: 1)],
+        if (wide) ...[sidebar(context), const VerticalDivider(width: 1)],
         Expanded(child: Column(children: [
           if (error != null) MaterialBanner(content: Text('Không thể đọc dữ liệu: $error'), actions: [TextButton(onPressed: refresh, child: const Text('Thử lại'))]),
           Expanded(child: body),
         ])),
       ])),
-      bottomNavigationBar: wide ? null : NavigationBar(labelBehavior:NavigationDestinationLabelBehavior.onlyShowSelected,selectedIndex: page, onDestinationSelected: (i) => setState(() => page = i), destinations: List.generate(labels.length, (i) => NavigationDestination(icon: Icon(icons[i]), label: labels[i]))),
-      floatingActionButton: page == 0 || page == 1 ? FloatingActionButton.extended(onPressed: () => editor(), label: const Text('Thêm khoản'), icon: const Icon(Icons.add)) : null,
+      bottomNavigationBar: wide ? null : NavigationBar(
+        labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,selectedIndex:mobileSelected,
+        onDestinationSelected:(i)=>navigate(mobilePages[i]),
+        destinations:[for(final i in mobilePages)NavigationDestination(icon:Icon(icons[i]),label:i==0?'Trang chủ':i==1?'Khoản trả':labels[i])],
+      ),
+      floatingActionButton: !wide&&(page==0||page==1) ? FloatingActionButton.extended(onPressed:()=>editor(), label:const Text('Thêm khoản'),icon:const Icon(Icons.add)) : null,
     );
   }
   Widget loading() => const Center(child: CircularProgressIndicator());
@@ -163,37 +204,46 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     final unpaid = month.where((e) => !e.paid).fold<int>(0, (s,e)=>s+e.amount);
     final pending = cycles.where((i)=>!i.paid && (filter==1?i.cycle.dueDay<date:filter==2?true:i.cycle.dueDay<=date+30)).toList();
     final prefs=ref.watch(settingsProvider).asData?.value??<String,String>{};
+    final wide=MediaQuery.sizeOf(context).width>=900;
+    final visibleBills=bills.where((b)=>(billFilter==0||(billFilter==1&&!b.paused)||(billFilter==2&&b.paused))&&b.name.toLowerCase().contains(billSearch.toLowerCase())).toList();
     final history = cycles.where((i)=>i.paid).toList()..sort((a,b)=>b.payment!.paidDay.compareTo(a.payment!.paidDay));
-    return Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: ListView(
-      padding: const EdgeInsets.fromLTRB(24,28,24,100),
-      children: [
-        Text(labels[page], style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        if (page == 0) ...[
-          Text('Tháng ${now.month}, ${now.year}', style: Theme.of(context).textTheme.bodyLarge),
-          const SizedBox(height: 20),
-          Card(color: Theme.of(context).colorScheme.primaryContainer, margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(24),child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Tổng thanh toán tháng này'),
-            const SizedBox(height: 8),
-            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(money(paid+unpaid), style: Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold))),
-            const SizedBox(height: 16),
-            LinearProgressIndicator(value: paid+unpaid==0?0:paid/(paid+unpaid), borderRadius: BorderRadius.circular(20)),
-            const SizedBox(height: 18),
-            Row(children: [Expanded(child: metric('Đã thanh toán',paid)), Expanded(child: metric('Còn phải trả',unpaid))]),
-          ]))),
-          const SizedBox(height: 24),
-          Text('Sắp đến hạn', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Wrap(spacing:8,children:[for(final e in ['30 ngày','Quá hạn','Tất cả'].indexed)ChoiceChip(label:Text(e.$2),selected:filter==e.$1,onSelected:(_)=>setState(()=>filter=e.$1))]),
-          if (pending.isEmpty) empty('Chưa có khoản phải trả', 'Thêm khoản định kỳ để bắt đầu.', Icons.event_note_outlined),
-          for (final item in pending) cycleTile(item, date),
+    return Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1240),child:ListView(
+      padding:EdgeInsets.fromLTRB(wide?32:16,wide?32:24,wide?32:16,100),
+      children:[
+        Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(labels[page],style:Theme.of(context).textTheme.headlineMedium),
+            if(page==0)...[const SizedBox(height:4),Text('Tháng ${now.month}, ${now.year}',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))],
+          ])),
+          if(wide&&(page==0||page==1))FilledButton.icon(onPressed:()=>editor(),icon:const Icon(Icons.add),label:const Text('Thêm khoản')),
+        ]),
+        const SizedBox(height:24),
+        if(page==0)...[
+          dashboardSummary(month,paid,unpaid,cycles,date),
+          VieSection('Sắp đến hạn',trailing:TextButton.icon(onPressed:()=>navigate(2),icon:const Icon(Icons.calendar_month_outlined,size:18),label:const Text('Xem lịch'))),
+          Wrap(spacing:8,runSpacing:6,children:[
+            for(final e in ['30 ngày','Quá hạn','Tất cả'].indexed)
+              ChoiceChip(label:Text(e.$2),selected:filter==e.$1,onSelected:(_)=>setState(()=>filter=e.$1)),
+          ]),
+          const SizedBox(height:12),
+          if(pending.isEmpty)empty('Không có khoản cần thanh toán',filter==1?'Bạn không có khoản quá hạn.':'Thêm khoản thanh toán để theo dõi kỳ tiếp theo.',Icons.event_available_outlined),
+          if(pending.isNotEmpty)ViePanel(padding:EdgeInsets.zero,child:Column(children:[
+            for(int i=0;i<pending.length;i++)...[
+              if(i>0)const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Divider()),
+              cycleTile(pending[i],date),
+            ],
+          ])),
         ],
         if (page == 1) ...[
-          Text('${bills.length} khoản thanh toán'),
-          const SizedBox(height: 16),
-          if (bills.isEmpty) empty('Chưa có khoản thanh toán','Nhấn Thêm khoản để bắt đầu.', Icons.receipt_long_outlined),
-          for (final b in bills) Card(child: ListTile(
-            leading: CircleAvatar(child: Icon(categoryIcon(b.category))), title: Text(b.name), subtitle: Text('${money(b.amount)} · ${Frequency.values.byName(b.frequency).label} · ${b.paused?'Tạm dừng':b.category}${b.autoDebit?' · Tự động':''}'), trailing: PopupMenuButton<String>(onSelected: (s) {
+          TextFormField(initialValue:billSearch,onChanged:(v)=>setState(()=>billSearch=v),decoration:const InputDecoration(hintText:'Tìm kiếm khoản thanh toán',prefixIcon:Icon(Icons.search))),
+          const SizedBox(height:12),
+          Wrap(spacing:8,runSpacing:6,children:[for(final e in ['Tất cả','Đang hoạt động','Tạm dừng'].indexed)ChoiceChip(label:Text(e.$2),selected:billFilter==e.$1,onSelected:(_)=>setState(()=>billFilter=e.$1))]),
+          const SizedBox(height:12),
+          Text('${visibleBills.length} / ${bills.length} khoản',style:Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height:8),
+          if(visibleBills.isEmpty)empty(bills.isEmpty?'Chưa có khoản thanh toán':'Không tìm thấy khoản','Thử thay đổi bộ lọc hoặc thêm khoản mới.',Icons.receipt_long_outlined),
+          for (final b in visibleBills) Card(child: ListTile(
+            leading: VieIcon(categoryIcon(b.category)), title: Text(b.name), onTap:()=>editor(b), subtitle: Text('${money(b.amount)} · ${Frequency.values.byName(b.frequency).label} · ${b.paused?'Tạm dừng':b.category}${b.autoDebit?' · Tự động':''}'), trailing: PopupMenuButton<String>(tooltip:'Tùy chọn khoản thanh toán',onSelected: (s) {
               if (s=='edit') editor(b);
               if (s=='pause') run(()=>ref.read(repositoryProvider).pause(b,!b.paused));
               if (s=='archive') archive(b);
@@ -207,35 +257,105 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           for (final i in history) Card(child: ListTile(leading: const Icon(Icons.check_circle_outline), title: Text(i.cycle.billName), subtitle: Text('Đã trả ${dayLabel(i.payment!.paidDay)} · ${money(i.amount)}'), trailing: TextButton(onPressed: ()=>run(()=>ref.read(repositoryProvider).undo(i.cycle.id)),child: const Text('Hoàn tác')))),
         ],
         if (page == 5) ...[
-          const SizedBox(height: 12),
-          Card(child: ListTile(title: const Text('Giao diện'), trailing: DropdownButton<ThemeMode>(value: widget.mode,onChanged: (v){if(v!=null)widget.onTheme(v);}, items: const [DropdownMenuItem(value:ThemeMode.system,child:Text('Hệ thống')),DropdownMenuItem(value:ThemeMode.light,child:Text('Sáng')),DropdownMenuItem(value:ThemeMode.dark,child:Text('Tối'))]))),
+          const VieSection('Tùy chọn'),
+          Card(child: ListTile(leading:const Icon(Icons.palette_outlined),title: const Text('Giao diện'), trailing: DropdownButton<ThemeMode>(value: widget.mode,onChanged: (v){if(v!=null)widget.onTheme(v);}, items: const [DropdownMenuItem(value:ThemeMode.system,child:Text('Hệ thống')),DropdownMenuItem(value:ThemeMode.light,child:Text('Sáng')),DropdownMenuItem(value:ThemeMode.dark,child:Text('Tối'))]))),
+          if(!wide)Card(child:ListTile(leading:const Icon(Icons.history),title:const Text('Lịch sử thanh toán'),trailing:const Icon(Icons.chevron_right),onTap:()=>navigate(4))),
+          const VieSection('Thông báo'),
           const Card(child: ListTile(leading: Icon(Icons.storage),title: Text('Dữ liệu trên thiết bị'),subtitle: Text('Không đăng nhập, không đồng bộ giữa Web và Android.'))),
           Card(child:SwitchListTile(title:const Text('Thông báo Android'),subtitle:Text(nativeAndroid?'Nhắc ngay cả khi đóng ứng dụng':'Chỉ hỗ trợ trên Android. Web dùng để kiểm thử.'),value:prefs['notifications']=='true',onChanged:!nativeAndroid?null:(v)async{if(v){if(!await reminder.request()){if(mounted)message('Chưa cấp quyền thông báo');return;}}await setPref('notifications',v.toString());})),
           if(nativeAndroid)Card(child:SwitchListTile(title:const Text('Nhắc chính xác theo giờ'),subtitle:const Text('Nếu không cấp quyền, dùng thời điểm gần đúng.'),value:prefs['exact']=='true',onChanged:(v)async{if(v&&!await reminder.requestExact()){if(mounted)message('Chưa cấp quyền báo thức chính xác');return;}await setPref('exact',v.toString());})),
+          const VieSection('Dữ liệu'),
           Card(child:ListTile(leading:const Icon(Icons.download),title:const Text('Xuất bản sao lưu'),onTap:exportBackup)),
           Card(child:ListTile(leading:const Icon(Icons.upload),title:const Text('Khôi phục từ tệp JSON'),onTap:importBackup)),
           Card(child:ListTile(leading:const Icon(Icons.category_outlined),title:const Text('Thêm danh mục'),onTap:addCategory)),
+          const VieSection('Widget Android'),
           Card(child:SwitchListTile(title:const Text('Hiển thị số tiền trên widget'),value:prefs['widgetMoney']!='false',onChanged:(v)=>setPref('widgetMoney',v.toString()))),
           Card(child:ListTile(title:const Text('Màu widget'),trailing:DropdownButton<String>(value:const ['367c6a','26374d','705691','a74735'].contains(prefs['widgetColor'])?prefs['widgetColor']:'367c6a',items:[for(final c in ['367c6a','26374d','705691','a74735'])DropdownMenuItem(value:c,child:CircleAvatar(radius:12,backgroundColor:Color(int.parse('ff$c',radix:16))))],onChanged:(v){if(v!=null)setPref('widgetColor',v); }))),
           Card(child:ListTile(title:const Text('Độ đậm widget'),subtitle:Slider(min:0.3,max:1,divisions:7,value:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble(),onChanged:(v)=>setPref('widgetOpacity',v.toString())))),
           WidgetPreview(items:cycles,showMoney:prefs['widgetMoney']!='false',color:Color(int.tryParse("ff${prefs['widgetColor']??'367c6a'}",radix:16)??0xff367c6a),opacity:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble()),
-          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.5.0'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
+          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.6.0'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
           if (bills.isEmpty && cycles.isEmpty) OutlinedButton.icon(onPressed: demo, icon: const Icon(Icons.science_outlined), label: const Text('Tạo dữ liệu thử nghiệm')),
         ],
       ],
     )));
   }
-  Widget metric(String name,int value) => Column(crossAxisAlignment: CrossAxisAlignment.start,children:[Text(name), const SizedBox(height:4), FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(money(value),style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)))]);
-  Widget empty(String title,String message,IconData icon) => Card(child: Padding(padding: const EdgeInsets.all(30),child: Column(children: [Icon(icon,size:40),const SizedBox(height:12),Text(title,style: const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:6),Text(message,textAlign:TextAlign.center)])));
-  IconData categoryIcon(String name) => switch(name){'Nhà ở'=>Icons.home_outlined,'Giải trí'=>Icons.play_circle_outline,'Internet'=>Icons.wifi,'Điện nước'=>Icons.bolt,'Trả góp'=>Icons.credit_card,'Học tập'=>Icons.school_outlined,_=>Icons.receipt_long_outlined};
+  Widget dashboardSummary(List<CycleItem> month,int paid,int unpaid,List<CycleItem> cycles,int todayDay){
+    final colors=Theme.of(context).colorScheme;
+    final total=paid+unpaid;
+    final ratio=total==0?0.0:paid/total;
+    final overdue=cycles.where((i)=>!i.paid&&i.cycle.dueDay<todayDay).length;
+    final paidCount=month.where((i)=>i.paid).length;
+    final remaining=month.length-paidCount;
+    final summary=Container(
+      padding:const EdgeInsets.all(24),
+      decoration:BoxDecoration(color:VieTheme.navy,borderRadius:BorderRadius.circular(22),
+        border:Border.all(color:const Color(0xff34537D))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Row(children:[Icon(Icons.account_balance_wallet_outlined,color:Color(0xffBCD0F1),size:21),SizedBox(width:10),
+          Expanded(child:Text('Tổng thanh toán tháng này',style:TextStyle(color:Color(0xffDCE6F5),fontWeight:FontWeight.w500,fontSize:15)))]),
+        const SizedBox(height:18),
+        Text(money(total),style:VieTheme.amount(context,size:36,color:Colors.white)),
+        const SizedBox(height:24),
+        Row(children:[const Expanded(child:Text('Tiến độ đã thanh toán',style:TextStyle(color:Color(0xffDCE6F5),fontSize:13))),
+          Text('${(ratio*100).round()}%',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold))]),
+        const SizedBox(height:10),
+        LinearProgressIndicator(value:ratio,minHeight:8,color:const Color(0xff6EE7B7),backgroundColor:const Color(0xff34537D),borderRadius:BorderRadius.circular(10)),
+        const SizedBox(height:12),
+        Text('$paidCount / ${month.length} kỳ đã trả',style:const TextStyle(color:Color(0xffDCE6F5),fontSize:13)),
+      ]),
+    );
+    final metrics=LayoutBuilder(builder:(context,box){
+      final first=VieMetric(label:'Đã thanh toán',value:paid,icon:Icons.check_circle_outline,color:VieTheme.success(context),detail:'$paidCount kỳ đã trả');
+      final second=VieMetric(label:'Còn phải trả',value:unpaid,icon:Icons.schedule_outlined,color:colors.primary,detail:'$remaining kỳ chưa trả');
+      return box.maxWidth<300?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[first,const SizedBox(height:12),second]):Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:first),const SizedBox(width:12),Expanded(child:second)]);
+    });
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      LayoutBuilder(builder:(context,box)=>box.maxWidth>=780?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(flex:5,child:summary),const SizedBox(width:16),Expanded(flex:5,child:metrics)
+      ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[summary,const SizedBox(height:12),metrics])),
+      if(overdue>0)...[
+        const SizedBox(height:12),
+        Material(color:VieTheme.danger(context).withValues(alpha:.09),borderRadius:BorderRadius.circular(14),child:InkWell(
+          borderRadius:BorderRadius.circular(14),onTap:()=>setState(()=>filter=1),
+          child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
+            Icon(Icons.error_outline,color:VieTheme.danger(context)),
+            const SizedBox(width:10),
+            Expanded(child:Text('$overdue khoản quá hạn cần xử lý',style:TextStyle(color:VieTheme.danger(context),fontWeight:FontWeight.w600))),
+            Icon(Icons.chevron_right,color:VieTheme.danger(context)),
+          ])),
+        )),
+      ],
+    ]);
+  }
+  Widget empty(String title,String message,IconData icon)=>ViePanel(child:Column(children:[
+    VieIcon(icon,size:56),const SizedBox(height:16),Text(title,style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),
+    const SizedBox(height:8),Text(message,textAlign:TextAlign.center,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)),
+  ]));
+  IconData categoryIcon(String name)=>switch(name){'Nhà ở'=>Icons.home_outlined,'Giải trí'=>Icons.play_circle_outline,'Internet'=>Icons.wifi,'Điện nước'=>Icons.bolt_outlined,'Trả góp'=>Icons.credit_card,'Học tập'=>Icons.school_outlined,_=>Icons.receipt_long_outlined};
   Widget cycleTile(CycleItem i,int date) {
     final delta=i.cycle.dueDay-date;
     final matching=ref.watch(remindersProvider).asData?.value.where((r)=>r.billId==i.bill.id).toList()??[];
     final offsets=matching.isEmpty?null:matching.first;
     final urgent=offsets!=null&&offsets.enabled&&parseOffsets(offsets.offsets).any((o)=>o>=delta);
-    final status=delta<0?'Quá hạn ${-delta} ngày':delta==0?'Đến hạn hôm nay':urgent?'Sắp đến hạn · $delta ngày':'Còn $delta ngày';
-    final color=delta<0?Theme.of(context).colorScheme.error:urgent?Theme.of(context).colorScheme.tertiary:null;
-    return Card(child: ListTile(leading: CircleAvatar(child: Icon(categoryIcon(i.cycle.category))),title:Text(i.cycle.billName), subtitle:Text('${dayLabel(i.cycle.dueDay)} · $status',style:TextStyle(color:color)),trailing: Row(mainAxisSize: MainAxisSize.min,children:[Text(money(i.amount),style:const TextStyle(fontWeight:FontWeight.w600)),IconButton(tooltip:'Xác nhận thanh toán',onPressed:()=>payment(i),icon: const Icon(Icons.check_circle_outline))])));
+    final status=delta<0?'Quá hạn ${-delta} ngày':delta==0?'Hôm nay':urgent?'Sắp đến hạn · $delta ngày':'Còn $delta ngày';
+    final colors=Theme.of(context).colorScheme;
+    final color=delta<0?VieTheme.danger(context):delta==0||urgent?VieTheme.warning(context):colors.onSurfaceVariant;
+    return Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:14),child:Row(
+      crossAxisAlignment:CrossAxisAlignment.center,children:[
+        VieIcon(categoryIcon(i.cycle.category)),const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(i.cycle.billName,style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:4),
+          Text('${dayLabel(i.cycle.dueDay)} · ${Frequency.values.byName(i.bill.frequency).label}',style:Theme.of(context).textTheme.bodySmall?.copyWith(color:colors.onSurfaceVariant)),
+          const SizedBox(height:6),VieStatus(status,color:color),
+        ])),
+        const SizedBox(width:8),
+        Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+          Text(money(i.amount),textAlign:TextAlign.end,style:VieTheme.amount(context,size:16)),
+          IconButton(tooltip:'Xác nhận thanh toán ${i.cycle.billName}',onPressed:()=>payment(i),icon:Icon(Icons.check_circle_outline,color:VieTheme.success(context)),style:IconButton.styleFrom(minimumSize:const Size(48,48))),
+        ])),
+      ],
+    ));
   }
   Future<void> payment(CycleItem item) async {
     final controller=TextEditingController(text:item.amount.toString());

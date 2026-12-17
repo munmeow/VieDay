@@ -4,7 +4,7 @@
 **Kiểm thử PC:** https://vieday.vercel.app (không cần cài Flutter hoặc giả lập).
 **APK:** https://github.com/munmeow/VieDay/actions → workflow gần nhất thành công → Artifacts → VieDay-Android.
 
-## Tính năng v0.5
+## Tính năng v0.6
 - Quản lý khoản định kỳ, một lần, trả góp, ngày kết thúc, số tiền biến đổi, tạm dừng, lưu trữ.
 - Xác nhận và hoàn tác, giữ lại khoản quá hạn, không thay đổi kỳ tiếp theo khi trả sớm.
 - Lịch tháng, thống kê theo danh mục/dịch vụ và dự báo 30 ngày.
@@ -13,6 +13,11 @@
 - Xuất và khôi phục JSON, theme hệ thống/sáng/tối.
 - Drift/SQLite cục bộ, Web SQLite WASM. Không đăng nhập hay đồng bộ hai thiết bị.
 - Web cache offline sau khi tải lần đầu và service worker cài đặt xong.
+
+## Thiết kế v0.6
+- Design system UI/UX Pro Max: Minimalism & Swiss Style, màu navy và trạng thái rõ ràng.
+- Dashboard responsive, sidebar desktop, 5 mục điều hướng mobile, lọc/tìm kiếm khoản trả.
+- Theme Material 3 và component chung tại `lib/core/ui/`; tài liệu tại `design-system/vieday/`.
 
 ## Build
 Flutter 3.38.5, JDK 17 cho Android.

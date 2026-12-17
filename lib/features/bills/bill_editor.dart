@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/database/database.dart';
+import '../../core/ui/vie_components.dart';
 import '../recurrence/recurrence.dart';
 import 'bill_details.dart';
 import 'repository.dart';
@@ -49,26 +50,31 @@ class _BillEditorState extends State<BillEditor> {
   @override Widget build(BuildContext context)=>AlertDialog(
     title:Text(widget.bill==null?'Thêm khoản thanh toán':'Sửa khoản thanh toán'),
     content:SizedBox(width:460,child:SingleChildScrollView(child:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const VieSection('Thông tin cơ bản'),
       TextFormField(controller:name,maxLength:120,decoration:const InputDecoration(labelText:'Tên khoản thanh toán',counterText:''),validator:(v)=>v==null||v.trim().isEmpty?'Nhập tên':null),
       const SizedBox(height:12),
       TextFormField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Số tiền dự kiến (VNĐ)'),validator:(v)=>number(v,min:0)),
       const SizedBox(height:12),
       DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'Danh mục'),items:({...widget.categories,category}.map((c)=>DropdownMenuItem(value:c,child:Text(c))).toList()),onChanged:(v)=>setState(()=>category=v!)),
+      const VieSection('Lịch thanh toán'),
       ListTile(contentPadding:EdgeInsets.zero,title:const Text('Ngày thanh toán đầu tiên / mốc chu kỳ'),subtitle:Text(DateFormat('dd/MM/yyyy').format(date)),trailing:const Icon(Icons.calendar_today),onTap:()async{final d=await pick(date);if(d!=null&&mounted)setState(()=>date=dateOnly(d));}),
       DropdownButtonFormField<Frequency>(initialValue:frequency,decoration:const InputDecoration(labelText:'Chu kỳ'),items:Frequency.values.map((f)=>DropdownMenuItem(value:f,child:Text(f.label))).toList(),onChanged:(v)=>setState(()=>frequency=v!)),
       if(frequency==Frequency.custom) TextFormField(controller:interval,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Số ngày mỗi kỳ'),validator:(v)=>number(v,max:3650)),
       ListTile(contentPadding:EdgeInsets.zero,title:const Text('Ngày kết thúc'),subtitle:Text(end==null?'Không giới hạn':DateFormat('dd/MM/yyyy').format(end!)),onTap:()async{final d=await pick(end??date);if(d!=null&&mounted)setState(()=>end=dateOnly(d));},trailing:IconButton(onPressed:()=>setState(()=>end=null),icon:const Icon(Icons.clear),tooltip:'Bỏ ngày kết thúc')),
+      const VieSection('Tùy chọn thanh toán'),
       TextFormField(controller:installments,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Tổng số kỳ trả góp (tùy chọn)'),validator:(v)=>number(v,max:10000,required:false)),
       SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Số tiền thay đổi mỗi kỳ'),value:variable,onChanged:(v)=>setState(()=>variable=v)),
       SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Trích tiền tự động'),subtitle:const Text('Vẫn cần xác nhận đã thanh toán'),value:auto,onChanged:(v)=>setState(()=>auto=v)),
       TextFormField(controller:split,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Số người chia chi phí (tham khảo)'),validator:(v)=>number(v,max:1000)),
+      const SizedBox(height:12),
       TextFormField(controller:method,decoration:const InputDecoration(labelText:'Phương thức thanh toán')),
+      const SizedBox(height:12),
       TextFormField(controller:note,maxLines:2,decoration:const InputDecoration(labelText:'Ghi chú')),
-      const Divider(height:28),
+      const VieSection('Nhắc nhở'),
       SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Nhắc thanh toán'),value:enabled,onChanged:(v)=>setState(()=>enabled=v)),
       if(enabled)...[
         Wrap(spacing:6,runSpacing:4,children:({...offsets,0,1,3,7,14}.toList()..sort((a,b)=>b.compareTo(a))).map((i)=>FilterChip(label:Text(i==0?'Đúng ngày':'Trước $i ngày'),selected:offsets.contains(i),onSelected:(v)=>setState(()=>v?offsets.add(i):offsets.remove(i)))).toList()),
-        Row(children:[Expanded(child:TextField(controller:customOffset,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Số ngày tùy chỉnh'))),IconButton(onPressed:(){final i=int.tryParse(customOffset.text);if(i!=null&&i>=0&&i<=365)setState(()=>offsets.add(i));customOffset.clear();},icon:const Icon(Icons.add))]),
+        Row(children:[Expanded(child:TextField(controller:customOffset,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Số ngày tùy chỉnh'))),IconButton(tooltip:'Thêm mốc nhắc tùy chỉnh',onPressed:(){final i=int.tryParse(customOffset.text);if(i!=null&&i>=0&&i<=365)setState(()=>offsets.add(i));customOffset.clear();},icon:const Icon(Icons.add))]),
         ListTile(contentPadding:EdgeInsets.zero,title:const Text('Giờ nhắc'),subtitle:Text(time.format(context)),trailing:const Icon(Icons.schedule),onTap:()async{final t=await showTimePicker(context:context,initialTime:time);if(t!=null&&mounted)setState(()=>time=t);}),
         if(offsets.isNotEmpty)...[
           Text('Nhắc cho kỳ ${DateFormat('dd/MM').format(date)}',style:Theme.of(context).textTheme.labelLarge),
@@ -82,5 +88,5 @@ class _BillEditorState extends State<BillEditor> {
       if(end!=null&&end!.isBefore(date)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu')));return;}
       Navigator.pop(context,BillInput(name.text,int.parse(amount.text),date,frequency,frequency==Frequency.custom?int.parse(interval.text):1,category,
         BillDetails(endDay:end==null?null:epoch(end!),installmentCount:int.tryParse(installments.text),variableAmount:variable,autoDebit:auto,method:method.text,note:note.text,splitCount:int.parse(split.text),offsets:offsets.toList(),hour:time.hour,minute:time.minute,reminderEnabled:enabled)));
-    },child:const Text('Lưu'))]);
+    },child:const Text('Lưu khoản thanh toán'))]);
 }

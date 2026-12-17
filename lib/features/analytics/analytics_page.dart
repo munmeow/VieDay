@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/ui/format.dart';
+import '../../core/ui/vie_theme.dart';
+import '../../core/ui/vie_components.dart';
 import '../bills/repository.dart';
 import '../recurrence/recurrence.dart';
 import 'analytics.dart';
@@ -18,22 +20,41 @@ class _AnalyticsPageState extends State<AnalyticsPage>{
     final prior=totals(monthItems(widget.items,DateTime.utc(month.year,month.month-1)));
     final groups=byCategory(items);
     final colors=Theme.of(context).colorScheme;
+    final paid=VieTheme.success(context);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[IconButton(onPressed:()=>setState(()=>month=DateTime.utc(month.year,month.month-1)),icon:const Icon(Icons.chevron_left)),Expanded(child:Text('Tháng ${month.month}/${month.year}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),IconButton(onPressed:month.isBefore(DateTime.utc(today().year,today().month+3))?()=>setState(()=>month=DateTime.utc(month.year,month.month+1)):null,icon:const Icon(Icons.chevron_right))]),
-      Card(color:colors.primaryContainer,child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[
+        IconButton(tooltip:'Tháng trước',onPressed:()=>setState(()=>month=DateTime.utc(month.year,month.month-1)),icon:const Icon(Icons.chevron_left)),
+        Expanded(child:Text('Tháng ${month.month}/${month.year}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),
+        IconButton(tooltip:'Tháng sau',onPressed:month.isBefore(DateTime.utc(today().year,today().month+3))?()=>setState(()=>month=DateTime.utc(month.year,month.month+1)):null,icon:const Icon(Icons.chevron_right)),
+      ]),
+      const SizedBox(height:12),
+      ViePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Chi phí theo kỳ đến hạn'),
-        Text(money(t.total),style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.bold)),
-        const SizedBox(height:10),
-        Text('Đã trả ${money(t.paid)} · Còn lại ${money(t.unpaid)}'),
-        LinearProgressIndicator(value:t.total==0?0:t.paid/t.total),
-        const SizedBox(height:10),Text('${t.count} kỳ · So với tháng trước: ${t.total>=prior.total?'+':''}${money(t.total-prior.total)}'),
-      ]))),
-      Card(child:ListTile(leading:const Icon(Icons.trending_up),title:const Text('Dự báo 30 ngày tới'),subtitle:Text('${predict.count} kỳ chưa thanh toán'),trailing:Text(money(predict.unpaid),style:const TextStyle(fontWeight:FontWeight.bold)))),
-      const SizedBox(height:12),Text('Chi phí theo danh mục',style:Theme.of(context).textTheme.titleLarge),
-      if(groups.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('Chưa có dữ liệu trong tháng.')),
-      for(final e in groups.entries)Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:4),child:Column(children:[Row(children:[Expanded(child:Text(e.key)),Text(money(e.value)),const SizedBox(width:8),Text(t.total==0?'0%':'${(e.value/t.total*100).toStringAsFixed(1)}%')]),const SizedBox(height:7),LinearProgressIndicator(value:t.total==0?0:e.value/t.total,borderRadius:BorderRadius.circular(8))])),
-      const SizedBox(height:16),Text('Chi phí theo dịch vụ',style:Theme.of(context).textTheme.titleLarge),
-      for(final e in _services(items).entries)ListTile(title:Text(e.key),trailing:Text(money(e.value))),
+        const SizedBox(height:8),
+        Text(money(t.total),style:VieTheme.amount(context,size:34)),
+        const SizedBox(height:16),
+        LinearProgressIndicator(value:t.total==0?0:t.paid/t.total,minHeight:9,color:paid,borderRadius:BorderRadius.circular(8)),
+        const SizedBox(height:12),
+        Wrap(spacing:20,runSpacing:8,children:[Text('Đã trả ${money(t.paid)}',style:TextStyle(color:paid,fontWeight:FontWeight.w600)),Text('Còn lại ${money(t.unpaid)}')]),
+        const SizedBox(height:12),
+        Text('${t.count} kỳ · So với tháng trước: ${t.total>=prior.total?'+':''}${money(t.total-prior.total)}',style:Theme.of(context).textTheme.bodySmall),
+      ])),
+      const SizedBox(height:12),
+      VieMetric(label:'Dự báo 30 ngày tới',value:predict.unpaid,icon:Icons.trending_up,color:colors.primary,detail:'${predict.count} kỳ chưa thanh toán'),
+      const VieSection('Chi phí theo danh mục'),
+      ViePanel(child:groups.isEmpty?const Text('Chưa có dữ liệu trong tháng.'):Column(children:[
+        for(final e in groups.entries)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(e.key,style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:4),
+          Row(children:[Expanded(child:Text(money(e.value),style:VieTheme.amount(context,size:16))),Text(t.total==0?'0%':'${(e.value/t.total*100).toStringAsFixed(1)}%')]),
+          const SizedBox(height:8),
+          LinearProgressIndicator(value:t.total==0?0:e.value/t.total,borderRadius:BorderRadius.circular(8),minHeight:7),
+        ])),
+      ])),
+      const VieSection('Chi phí theo dịch vụ'),
+      ViePanel(padding:EdgeInsets.zero,child:items.isEmpty?const Padding(padding:EdgeInsets.all(20),child:Text('Chưa có dịch vụ trong tháng.')):Column(children:[
+        for(final e in _services(items).entries)ListTile(title:Text(e.key),trailing:Text(money(e.value),style:VieTheme.amount(context,size:15))),
+      ])),
     ]);
   }
   Map<String,int> _services(List<CycleItem> items){final m=<String,int>{};for(final i in items){m.update(i.cycle.billName,(v)=>v+i.amount,ifAbsent:()=>i.amount);}return m;}
