@@ -17,3 +17,5 @@ the app-specific adaptation.
 - Product screen, not a marketing landing page; avoid fake badges, hero art,
   glass effects, and nonfunctional decorations. Use system typeface rather than
   the generated Caveat/Quicksand recommendation for clearer offline numerals.
+
+- v0.6.1: payment editor fullscreen below 700 dp, fixed save footer, optional sections collapsed; searchable category and cycle choice sheets, amount input live VND grouping. Desktop keeps centered dialogs.

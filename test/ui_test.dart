@@ -49,10 +49,43 @@ void main() {
   testWidgets('Bill editor displays and validates required inputs',(tester) async {
     await tester.binding.setSurfaceSize(const Size(375,800));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(theme:VieTheme.build(Brightness.light),home:const Scaffold(body:BillEditor())));
+    await tester.pumpWidget(MaterialApp(theme:VieTheme.build(Brightness.light),home:const BillEditor()));
     await tester.tap(find.text('Lưu khoản thanh toán'));
     await tester.pumpAndSettle();
     expect(find.text('Nhập tên'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Mobile full-screen editor suggests and respects manual category',(tester) async {
+    await tester.binding.setSurfaceSize(const Size(375,800));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    BillInput? result;
+    await tester.pumpWidget(MaterialApp(theme:VieTheme.build(Brightness.light),home:Builder(builder:(c)=>Scaffold(
+      body:TextButton(onPressed:()async{
+        result=await Navigator.of(c).push<BillInput>(MaterialPageRoute(builder:(_)=>const BillEditor(),fullscreenDialog:true));
+      },child:const Text('Mở')),
+    ))));
+    await tester.tap(find.text('Mở'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bill-name')),'Netflix');
+    await tester.pumpAndSettle();
+    expect(find.text('Giải trí'),findsOneWidget);
+    await tester.enterText(find.byKey(const Key('bill-amount')),'260000');
+    await tester.pumpAndSettle();
+    expect(find.text('260.000'),findsOneWidget);
+    await tester.tap(find.text('Danh mục'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField,'Tìm danh mục'),'dien thoai');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Điện thoại').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bill-name')),'Spotify');
+    await tester.pumpAndSettle();
+    expect(find.text('Điện thoại'),findsOneWidget);
+    expect(find.text('Gợi ý: Giải trí'),findsOneWidget);
+    await tester.tap(find.text('Lưu khoản thanh toán'));
+    await tester.pumpAndSettle();
+    expect(result?.amount,260000);
+    expect(result?.category,'Điện thoại');
     expect(tester.takeException(),isNull);
   });
 }
