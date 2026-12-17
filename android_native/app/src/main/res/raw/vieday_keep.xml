@@ -1,0 +1,2 @@
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_vieday_notification,@drawable/vieday_cow_icon,@drawable/vieday_cow_foreground,@layout/vieday_widget,@xml/vieday_widget_small,@xml/vieday_widget_wide,@xml/vieday_widget_list"/>

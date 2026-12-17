@@ -57,7 +57,7 @@ abstract class VieWidget(private val kind: Int): HomeWidgetProvider() {
                 val open = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("vieday://detail?id=$cycleId"))
                 views.setOnClickPendingIntent(labelIds[i], open)
                 val variable = item.optBoolean("variable")
-                views.setOnClickPendingIntent(actionIds[i], if(variable) open else HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("vieday://pay?id=$cycleId")))
+                views.setOnClickPendingIntent(actionIds[i], if(variable) HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("vieday://confirm?id=$cycleId")) else HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("vieday://pay?id=$cycleId")))
             }
             views.setViewVisibility(R.id.widget_empty, if(items.length()==0) View.VISIBLE else View.GONE)
             views.setOnClickPendingIntent(R.id.widget_title, HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("vieday://home")))

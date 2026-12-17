@@ -39,12 +39,13 @@ class ReminderEngine{
   Future<void> sync(VieDatabase db,{bool exact=false})async{
     if(!nativeAndroid)return;
     await init();
+    tz.setLocalLocation(tz.getLocation(await FlutterTimezone.getLocalTimezone()));
     final android=plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     final exactAllowed=exact&&(await android?.canScheduleExactNotifications()??false);
     final mode=exactAllowed?AndroidScheduleMode.exactAllowWhileIdle:AndroidScheduleMode.inexactAllowWhileIdle;
     final repo=BillRepository(db);
-    final pending=(await repo.readCycles()).where((i)=>!i.paid).toList();
     final reminderMap={for(final r in await db.select(db.reminders).get())r.billId:r};
+    final pending=(await repo.readCycles()).where((i)=>!i.paid&&!i.bill.paused&&!i.bill.archived&&reminderMap[i.bill.id]?.enabled==true).toList();
     final now=tz.TZDateTime.now(tz.local);
     final candidates=<({CycleItem item,tz.TZDateTime date,int id})>[];
     for(final i in pending){
@@ -65,8 +66,19 @@ class ReminderEngine{
       if(p.id%512<510||payload==null||!ids.contains(payload))await plugin.cancel(p.id);
     }
     for(final c in candidates.take(450)){
-      await schedule(c.item,c.date,c.id,mode);
+      try{await schedule(c.item,c.date,c.id,mode);}
+      catch(_){if(mode!=AndroidScheduleMode.exactAllowWhileIdle)rethrow;
+        await schedule(c.item,c.date,c.id,AndroidScheduleMode.inexactAllowWhileIdle);}
+
     }
+  }
+  Future<void> showTest() async {
+    if(!nativeAndroid)return;
+    await init();
+    await plugin.show(2147483646,'VieDay · Nhắc thử','Thông báo đang hoạt động trên thiết bị này.',
+      const NotificationDetails(android:AndroidNotificationDetails(
+        'vieday_due','Nhắc thanh toán',channelDescription:'Nhắc các khoản đến hạn',
+        importance:Importance.high,priority:Priority.high)));
   }
   Future<void> schedule(CycleItem item,tz.TZDateTime when,int id,AndroidScheduleMode mode)async{
     final details=NotificationDetails(android:AndroidNotificationDetails(
@@ -101,7 +113,10 @@ void reminderBackground(NotificationResponse response)async{
       await WidgetEngine().sync(db);
       final prefs=await SettingsRepository(db).read();
       if(prefs['notifications']=='true')await engine.sync(db,exact:prefs['exact']=='true');
-    }else if(response.actionId=='snoozeHour'||response.actionId=='snoozeDay'){
+    }else if((response.actionId=='snoozeHour'||response.actionId=='snoozeDay')&&!item.bill.paused&&!item.bill.archived){
+      final setting=await repo.reminder(item.bill.id);
+      final prefs=await SettingsRepository(db).read();
+      if(setting?.enabled!=true||prefs['notifications']!='true')return;
       final duration=response.actionId=='snoozeHour'?const Duration(hours:1):const Duration(days:1);
       await engine.schedule(item,tz.TZDateTime.now(tz.local).add(duration),id*512+510,AndroidScheduleMode.inexactAllowWhileIdle);
     }

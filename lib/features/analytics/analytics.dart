@@ -23,3 +23,24 @@ Map<String,int> byCategory(Iterable<CycleItem> items){
   for(final i in items){result.update(i.cycle.category,(v)=>v+i.amount,ifAbsent:()=>i.amount);}
   return Map.fromEntries(result.entries.toList()..sort((a,b)=>b.value.compareTo(a.value)));
 }
+
+/// Actual cash outflow is grouped by the date the user confirmed payment,
+/// independently of the due month (early and late payments remain accurate).
+List<int> paidByMonth(Iterable<CycleItem> items,int year){
+  final months=List<int>.filled(12,0);
+  for(final i in items){
+    if(!i.paid)continue;
+    final date=fromEpoch(i.payment!.paidDay);
+    if(date.year==year)months[date.month-1]+=i.amount;
+  }
+  return months;
+}
+Totals overdueTotals(Iterable<CycleItem> items,DateTime now)=>
+    totals(items.where((i)=>!i.paid&&i.cycle.dueDay<epoch(now)));
+
+/// Non-overlapping periods in the rolling 90-day forecast.
+List<Totals> forecastPeriods(Iterable<CycleItem> items,DateTime now){
+  final start=epoch(now);
+  return [(0,7),(7,30),(30,90)].map((range)=>totals(items.where((i)=>
+      !i.paid&&i.cycle.dueDay>=start+range.$1&&i.cycle.dueDay<start+range.$2))).toList();
+}

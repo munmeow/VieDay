@@ -13,6 +13,7 @@ class AnalyticsPage extends StatefulWidget{
   @override State<AnalyticsPage> createState()=>_AnalyticsPageState();
 }
 class _AnalyticsPageState extends State<AnalyticsPage>{
+  int year=today().year;
   DateTime month=DateTime.utc(today().year,today().month);
   @override Widget build(BuildContext context){
     final items=monthItems(widget.items,month);
@@ -20,6 +21,12 @@ class _AnalyticsPageState extends State<AnalyticsPage>{
     final predict=totals(forecast(widget.items,today()));
     final prior=totals(monthItems(widget.items,DateTime.utc(month.year,month.month-1)));
     final groups=byCategory(items);
+    final annual=paidByMonth(widget.items,year);
+    final annualTotal=annual.fold<int>(0,(sum,v)=>sum+v);
+    final peak=annual.fold<int>(0,(max,v)=>v>max?v:max);
+    final overdue=overdueTotals(widget.items,today());
+    final periods=forecastPeriods(widget.items,today());
+    const periodLabels=['7 ngày tới','Ngày 8–30','Ngày 31–90'];
     final colors=Theme.of(context).colorScheme;
     final paid=VieTheme.success(context);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -42,6 +49,34 @@ class _AnalyticsPageState extends State<AnalyticsPage>{
       ])),
       const SizedBox(height:12),
       VieMetric(label:'Dự báo 30 ngày tới',value:predict.unpaid,icon:Icons.trending_up,color:colors.primary,detail:'${predict.count} kỳ chưa thanh toán'),
+      const VieSection('Dự báo dòng tiền'),
+      ViePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('Quá hạn chưa trả',style:Theme.of(context).textTheme.titleMedium),
+        Text(money(overdue.unpaid),style:VieTheme.amount(context,size:23,color:VieTheme.danger(context))),
+        const SizedBox(height:12),
+        for(var index=0;index<periods.length;index++)...[
+          const Divider(),
+          ListTile(contentPadding:EdgeInsets.zero,title:Text(periodLabels[index]),
+            subtitle:Text('${periods[index].count} kỳ'),trailing:Text(money(periods[index].unpaid),style:VieTheme.amount(context,size:15))),
+        ],
+        const Text('Số tiền dự kiến của kỳ chưa trả, không tính trùng khoản quá hạn.'),
+      ])),
+      VieSection('Thực chi theo năm',trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+        IconButton(tooltip:'Năm trước',onPressed:()=>setState(()=>year--),icon:const Icon(Icons.chevron_left)),
+        Text('$year'),
+        IconButton(tooltip:'Năm sau',onPressed:year<today().year?()=>setState(()=>year++):null,icon:const Icon(Icons.chevron_right)),
+      ])),
+      ViePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(money(annualTotal),style:VieTheme.amount(context,size:28)),
+        const Text('Tổng tiền thực trả theo ngày xác nhận'),
+        const SizedBox(height:16),
+        for(var i=0;i<12;i++)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[
+          SizedBox(width:36,child:Text('T${i+1}')),
+          Expanded(child:LinearProgressIndicator(value:peak==0?0:annual[i]/peak,minHeight:8,borderRadius:BorderRadius.circular(6))),
+          const SizedBox(width:10),
+          SizedBox(width:112,child:Text(money(annual[i]),textAlign:TextAlign.end,style:Theme.of(context).textTheme.bodySmall)),
+        ])),
+      ])),
       const VieSection('Chi phí theo danh mục'),
       ViePanel(child:groups.isEmpty?const Text('Chưa có dữ liệu trong tháng.'):Column(children:[
         for(final e in groups.entries)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

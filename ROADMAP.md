@@ -10,5 +10,7 @@
 - [ ] Phase 9: nghiệm thu tác vụ nền, ký release ổn định và phát hành.
 
 - [x] v0.7: mẫu thanh toán nhanh, biểu tượng dịch vụ, chi tiết từng khoản.
-- [ ] v0.8: tiến độ trả góp, dự báo chi phí và thống kê nâng cao.
-- [ ] v0.9: nghiệm thu nhắc nhở/widget và tối ưu mobile.
+- [x] v0.8: tiến độ trả góp, dự báo chi phí và thống kê nâng cao.
+- [x] v0.9: thao tác nhắc nhở/widget, thông báo thử và tối ưu đồng bộ.
+- [x] 1.0 RC1: pipeline APK release-mode, release prerelease, hướng dẫn cài Android.
+- [ ] 1.0 stable: nghiệm thu Android thật và xác nhận khóa ký được tái sử dụng.

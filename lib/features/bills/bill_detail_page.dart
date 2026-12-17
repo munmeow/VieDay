@@ -8,6 +8,7 @@ import '../../core/ui/vie_theme.dart';
 import '../../core/ui/vie_brand.dart';
 import '../recurrence/recurrence.dart';
 import 'bill_detail_summary.dart';
+import 'installment_progress.dart';
 import 'bill_templates.dart';
 import 'repository.dart';
 
@@ -58,6 +59,7 @@ class _BillDetailContentState extends State<BillDetailContent> {
     final b=widget.bill;
     final summary=BillDetailSummary(widget.items,todayDay:widget.todayDay??epoch(today()));
     final next=summary.nextUpcoming;
+    final progress=InstallmentProgress.forBill(b,widget.items);
     final colors=Theme.of(context).colorScheme;
     final pending=allPending?summary.unpaid:summary.unpaid.take(6);
     final history=allHistory?summary.history:summary.history.take(6);
@@ -95,6 +97,19 @@ class _BillDetailContentState extends State<BillDetailContent> {
           return box.maxWidth>=600?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:paid),const SizedBox(width:12),Expanded(child:overdue)]):
             Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[paid,const SizedBox(height:12),overdue]);
         }),
+        if(progress!=null)...[
+          const VieSection('Tiến độ trả góp'),
+          ViePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text('${progress.paid}/${progress.planned} kỳ đã thanh toán',style:Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height:12),
+            LinearProgressIndicator(value:progress.ratio,minHeight:10,borderRadius:BorderRadius.circular(8),color:VieTheme.success(context)),
+            const SizedBox(height:12),
+            Text('Còn ${progress.remaining} kỳ chưa xác nhận'),
+            const SizedBox(height:8),
+            Text(money(progress.remainingEstimate),style:VieTheme.amount(context,size:24)),
+            const Text('Chi phí kỳ còn lại dự kiến theo lịch hiện tại, không phải dư nợ ngân hàng.'),
+          ])),
+        ],
         const VieSection('Kỳ thanh toán tiếp theo'),
         ViePanel(child:next==null?const Text('Không có kỳ sắp tới trong lịch hiện tại.'):
           Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

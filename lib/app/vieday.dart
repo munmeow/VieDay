@@ -59,6 +59,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   final widgetEngine=WidgetEngine();
   StreamSubscription<Uri?>? widgetSub;
   bool syncing=false;
+  bool syncAgain=false;
   int filter=0;
   String billSearch="";
   int billFilter=0;
@@ -83,22 +84,27 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       await reminder.init(onResponse:(r)=>openCycle(int.tryParse(r.payload??'')));
       await widgetEngine.init();
       await startBackgroundRefresh();
-      widgetSub=HomeWidget.widgetClicked.listen((u)=>openCycle(int.tryParse(u?.queryParameters['id']??'')));
+      widgetSub=HomeWidget.widgetClicked.listen(handleWidgetLink);
       final u=await HomeWidget.initiallyLaunchedFromHomeWidget();
-      if(u!=null)await openCycle(int.tryParse(u.queryParameters['id']??''));
+      if(u!=null)await handleWidgetLink(u);
       final launch=await reminder.plugin.getNotificationAppLaunchDetails();
       if(launch?.didNotificationLaunchApp==true)await openCycle(int.tryParse(launch?.notificationResponse?.payload??''));
       await syncNative();
     }catch(e){if(mounted)message('Không thể khởi tạo nhắc nhở/widget: $e');}
   }
-  Future<void> openCycle(int? id)async{
+  Future<void> handleWidgetLink(Uri? u)async{
+    if(u==null)return;
+    await openCycle(int.tryParse(u.queryParameters['id']??''),confirm:u.host=='confirm');
+  }
+  Future<void> openCycle(int? id,{bool confirm=false})async{
     if(id==null||!mounted)return;
     final items=await ref.read(repositoryProvider).readCycles();
     if(!mounted)return;
-    for(final i in items){if(i.cycle.id==id&&!i.paid){await payment(i);break;}}
+    for(final i in items){if(i.cycle.id==id){if(confirm&&!i.paid){unawaited(payment(i));}else{unawaited(openDetails(i.bill.id));}break;}}
   }
   Future<void> syncNative()async{
-    if(!nativeAndroid||syncing||!mounted)return;
+    if(!nativeAndroid||!mounted)return;
+    if(syncing){syncAgain=true;return;}
     syncing=true;
     try{
       final db=ref.read(databaseProvider);
@@ -108,7 +114,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
         await reminder.sync(db,exact:settings['exact']=='true');
       }else{await reminder.plugin.cancelAll();}
     }catch(e){if(mounted)message('Chưa thể cập nhật nhắc nhở/widget: $e');}
-    finally{syncing=false;}
+    finally{syncing=false;if(syncAgain&&mounted){syncAgain=false;await syncNative();}}
   }
   void message(String value)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));
   Future<void> setPref(String key,String value)async=>run(()=>ref.read(settingsRepositoryProvider).set(key,value));
@@ -264,6 +270,10 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           const VieSection('Thông báo'),
           const Card(child: ListTile(leading: Icon(Icons.storage),title: Text('Dữ liệu trên thiết bị'),subtitle: Text('Không đăng nhập, không đồng bộ giữa Web và Android.'))),
           Card(child:SwitchListTile(title:const Text('Thông báo Android'),subtitle:Text(nativeAndroid?'Nhắc ngay cả khi đóng ứng dụng':'Chỉ hỗ trợ trên Android. Web dùng để kiểm thử.'),value:prefs['notifications']=='true',onChanged:!nativeAndroid?null:(v)async{if(v){if(!await reminder.request()){if(mounted)message('Chưa cấp quyền thông báo');return;}}await setPref('notifications',v.toString());})),
+          if(nativeAndroid)Card(child:ListTile(leading:const Icon(Icons.notifications_active_outlined),
+            title:const Text('Gửi thông báo thử'),subtitle:const Text('Kiểm tra quyền và kênh thông báo'),
+            onTap:()async{try{if(!await reminder.request()){if(mounted)message('Chưa cấp quyền thông báo');return;}
+              await reminder.showTest();if(mounted)message('Đã yêu cầu gửi thông báo thử');}catch(e){if(mounted)message('Không thể gửi thông báo thử: $e');}})),
           if(nativeAndroid)Card(child:SwitchListTile(title:const Text('Nhắc chính xác theo giờ'),subtitle:const Text('Nếu không cấp quyền, dùng thời điểm gần đúng.'),value:prefs['exact']=='true',onChanged:(v)async{if(v&&!await reminder.requestExact()){if(mounted)message('Chưa cấp quyền báo thức chính xác');return;}await setPref('exact',v.toString());})),
           const VieSection('Dữ liệu'),
           Card(child:ListTile(leading:const Icon(Icons.download),title:const Text('Xuất bản sao lưu'),onTap:exportBackup)),
@@ -274,7 +284,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           Card(child:ListTile(title:const Text('Màu widget'),trailing:DropdownButton<String>(value:const ['367c6a','26374d','705691','a74735'].contains(prefs['widgetColor'])?prefs['widgetColor']:'367c6a',items:[for(final c in ['367c6a','26374d','705691','a74735'])DropdownMenuItem(value:c,child:CircleAvatar(radius:12,backgroundColor:Color(int.parse('ff$c',radix:16))))],onChanged:(v){if(v!=null)setPref('widgetColor',v); }))),
           Card(child:ListTile(title:const Text('Độ đậm widget'),subtitle:Slider(min:0.3,max:1,divisions:7,value:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble(),onChanged:(v)=>setPref('widgetOpacity',v.toString())))),
           WidgetPreview(items:cycles,showMoney:prefs['widgetMoney']!='false',color:Color(int.tryParse("ff${prefs['widgetColor']??'367c6a'}",radix:16)??0xff367c6a),opacity:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble()),
-          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 0.7.1'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
+          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 1.0 RC1'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
           if (bills.isEmpty && cycles.isEmpty) OutlinedButton.icon(onPressed: demo, icon: const Icon(Icons.science_outlined), label: const Text('Tạo dữ liệu thử nghiệm')),
         ],
       ],
