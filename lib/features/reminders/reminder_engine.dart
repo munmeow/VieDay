@@ -82,15 +82,15 @@ class ReminderEngine{
   }
   Future<void> schedule(CycleItem item,tz.TZDateTime when,int id,AndroidScheduleMode mode)async{
     final details=NotificationDetails(android:AndroidNotificationDetails(
-      'vieday_due','Nhắc thanh toán',channelDescription:'Nhắc các khoản đến hạn',
+      item.isActivity?'vieday_activity':'vieday_due',item.isActivity?'Nhắc hoạt động':'Nhắc thanh toán',channelDescription:item.isActivity?'Nhắc các hoạt động định kỳ':'Nhắc các khoản đến hạn',
       importance:Importance.high,priority:Priority.high,
       actions:[
-        if(!item.bill.variableAmount)const AndroidNotificationAction('pay','Đã thanh toán',cancelNotification:true),
+        if(!item.bill.variableAmount)AndroidNotificationAction('pay',item.isActivity?'Hoàn thành':'Đã thanh toán',cancelNotification:true),
         const AndroidNotificationAction('snoozeHour','Nhắc lại 1 giờ',cancelNotification:true),
         const AndroidNotificationAction('snoozeDay','Nhắc lại 1 ngày',cancelNotification:true),
         const AndroidNotificationAction('details','Chi tiết',showsUserInterface:true),
       ]));
-    await plugin.zonedSchedule(id,'${item.cycle.billName} · ${money(item.amount)}','Đến hạn ${dayLabel(item.cycle.dueDay)}',when,details,androidScheduleMode:mode,payload:item.cycle.id.toString());
+    await plugin.zonedSchedule(id,item.isActivity?item.cycle.billName:'${item.cycle.billName} · ${money(item.amount)}',item.isActivity?'Đến lịch thực hiện ${dayLabel(item.cycle.dueDay)}':'Đến hạn ${dayLabel(item.cycle.dueDay)}',when,details,androidScheduleMode:mode,payload:item.cycle.id.toString());
   }
 }
 @pragma('vm:entry-point')

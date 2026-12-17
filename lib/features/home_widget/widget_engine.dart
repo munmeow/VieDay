@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' show WidgetsFlutterBinding;
 import 'package:home_widget/home_widget.dart';
 import '../../core/database/database.dart';
 import '../bills/repository.dart';
+import '../activities/activity_schedule.dart';
 import '../recurrence/recurrence.dart';
 import '../settings/settings.dart';
 import '../reminders/reminder_engine.dart';
@@ -16,14 +17,15 @@ class WidgetEngine{
   }
   Future<void> sync(VieDatabase db)async{
     if(!nativeAndroid)return;
-    final items=(await BillRepository(db).readCycles()).where((i)=>!i.paid).toList();
+    final items=await BillRepository(db).readCycles();
     final settings=await SettingsRepository(db).read();
     final now=today();
-    final monthly=items.where((i){final d=fromEpoch(i.cycle.dueDay);return d.month==now.month&&d.year==now.year;});
+    final pending=widgetOverviewCycles(items,epoch(now));
+    final monthly=items.where((i){final d=fromEpoch(i.cycle.dueDay);return !i.paid&&!i.isActivity&&d.month==now.month&&d.year==now.year;});
     final json=jsonEncode({
-      'items':items.take(4).map((i)=>{'id':i.cycle.id,'name':i.cycle.billName,'date':i.cycle.dueDay,'amount':i.amount,'variable':i.bill.variableAmount}).toList(),
+      'items':pending.take(4).map((i)=>{'id':i.cycle.id,'name':i.cycle.billName,'date':i.cycle.dueDay,'amount':i.amount,'variable':i.bill.variableAmount,'activity':i.isActivity}).toList(),
       'total':monthly.fold<int>(0,(s,i)=>s+i.amount),'count':monthly.length,
-      'pending':items.map((i)=>{'date':i.cycle.dueDay,'amount':i.amount}).toList(),
+      'pending':items.where((i)=>!i.isActivity&&!i.paid).map((i)=>{'date':i.cycle.dueDay,'amount':i.amount}).toList(),
       'money':settings['widgetMoney']!='false','color':settings['widgetColor']??'367c6a','opacity':double.tryParse(settings['widgetOpacity']??'1')??1,
     });
     await HomeWidget.saveWidgetData<String>('snapshot',json);

@@ -50,7 +50,7 @@ void main(){
   testWidgets('Detail page has editable empty state on narrow screen',(tester)async{
     await tester.binding.setSurfaceSize(const Size(375,800));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
-    final bill=Bill(id:1,name:'Netflix',amount:260000,anchor:epoch(DateTime.utc(2026,12,18)),frequency:'monthly',interval:1,category:'Giải trí',
+    final bill=Bill(id:1,isActivity:false,name:'Netflix',amount:260000,anchor:epoch(DateTime.utc(2026,12,18)),frequency:'monthly',interval:1,category:'Giải trí',
       paused:false,archived:false,resumeFrom:null,endDay:null,installmentCount:null,variableAmount:false,autoDebit:false,method:'',note:'',splitCount:1);
     var edited=false;
     await tester.pumpWidget(MaterialApp(theme:VieTheme.build(Brightness.dark),home:Scaffold(body:BillDetailContent(

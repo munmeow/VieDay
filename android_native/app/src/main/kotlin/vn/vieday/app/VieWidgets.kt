@@ -37,7 +37,7 @@ abstract class VieWidget(private val kind: Int): HomeWidgetProvider() {
         for (id in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.vieday_widget)
             views.setInt(R.id.widget_root, "setBackgroundColor", background)
-            views.setTextViewText(R.id.widget_title, when(kind){2 -> "Khoản gần nhất";4 -> "Còn phải thanh toán";else -> "Sắp đến hạn"})
+            views.setTextViewText(R.id.widget_title, when(kind){2 -> "Lịch gần nhất";4 -> "Còn phải thanh toán";else -> "Sắp đến hạn"})
             views.setTextViewText(R.id.widget_total, if(kind==4) (if(showMoney) format.format(total)+" đ" else "")+" · "+count+" khoản" else "")
             views.setViewVisibility(R.id.widget_total, if(kind==4) View.VISIBLE else View.GONE)
             val rowIds = intArrayOf(R.id.row_1,R.id.row_2,R.id.row_3,R.id.row_4)
@@ -50,12 +50,13 @@ abstract class VieWidget(private val kind: Int): HomeWidgetProvider() {
                 if(i>=limit||item==null) continue
                 val due = LocalDate.ofEpochDay(item.optLong("date"))
                 val days = due.toEpochDay()-LocalDate.now().toEpochDay()
-                val status = when { days<0 -> "Quá hạn ${-days} ngày";days==0L -> "Hôm nay";else -> "Còn $days ngày" }
-                val price = if(showMoney) " · "+format.format(item.optLong("amount"))+" đ" else ""
+                val status = when { days<0 -> if(item.optBoolean("activity")) "Đã qua lịch ${-days} ngày" else "Quá hạn ${-days} ngày";days==0L -> "Hôm nay";else -> "Còn $days ngày" }
+                val price = if(showMoney && !item.optBoolean("activity")) " · "+format.format(item.optLong("amount"))+" đ" else ""
                 views.setTextViewText(labelIds[i], item.optString("name")+"\n"+status+price)
                 val cycleId=item.optLong("id")
                 val open = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("vieday://detail?id=$cycleId"))
                 views.setOnClickPendingIntent(labelIds[i], open)
+                views.setContentDescription(actionIds[i], if(item.optBoolean("activity")) "Hoàn thành" else "Xác nhận thanh toán")
                 val variable = item.optBoolean("variable")
                 views.setOnClickPendingIntent(actionIds[i], if(variable) HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("vieday://confirm?id=$cycleId")) else HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("vieday://pay?id=$cycleId")))
             }

@@ -16,7 +16,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>{
   int year=today().year;
   DateTime month=DateTime.utc(today().year,today().month);
   @override Widget build(BuildContext context){
-    final items=monthItems(widget.items,month);
+    final items=monthItems(widget.items,month).where((i)=>!i.isActivity).toList();
     final t=totals(items);
     final predict=totals(forecast(widget.items,today()));
     final prior=totals(monthItems(widget.items,DateTime.utc(month.year,month.month-1)));

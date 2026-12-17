@@ -1,7 +1,7 @@
 name: vieday
-description: Offline-first recurring payment tracker for Android and Web.
+description: Offline-first recurring payment and activity tracker for Android and Web.
 publish_to: none
-version: 1.0.0-rc.1+11
+version: 1.1.0+12
 environment:
   sdk: '>=3.10.0 <4.0.0'
 dependencies:

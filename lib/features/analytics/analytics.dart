@@ -11,16 +11,16 @@ List<CycleItem> monthItems(List<CycleItem> items,DateTime month)=>items.where((i
 }).toList();
 Totals totals(Iterable<CycleItem> items){
   int paid=0,unpaid=0,count=0;
-  for(final i in items){count++;if(i.paid){paid+=i.amount;}else{unpaid+=i.amount;}}
+  for(final i in items){if(i.isActivity)continue;count++;if(i.paid){paid+=i.amount;}else{unpaid+=i.amount;}}
   return Totals(paid,unpaid,count);
 }
 List<CycleItem> forecast(List<CycleItem> items,DateTime now,{int days=30}){
   final start=epoch(now);
-  return items.where((i)=>!i.paid&&i.cycle.dueDay>=start&&i.cycle.dueDay<start+days).toList();
+  return items.where((i)=>!i.isActivity&&!i.paid&&i.cycle.dueDay>=start&&i.cycle.dueDay<start+days).toList();
 }
 Map<String,int> byCategory(Iterable<CycleItem> items){
   final result=<String,int>{};
-  for(final i in items){result.update(i.cycle.category,(v)=>v+i.amount,ifAbsent:()=>i.amount);}
+  for(final i in items){if(i.isActivity)continue;result.update(i.cycle.category,(v)=>v+i.amount,ifAbsent:()=>i.amount);}
   return Map.fromEntries(result.entries.toList()..sort((a,b)=>b.value.compareTo(a.value)));
 }
 
@@ -29,7 +29,7 @@ Map<String,int> byCategory(Iterable<CycleItem> items){
 List<int> paidByMonth(Iterable<CycleItem> items,int year){
   final months=List<int>.filled(12,0);
   for(final i in items){
-    if(!i.paid)continue;
+    if(i.isActivity||!i.paid)continue;
     final date=fromEpoch(i.payment!.paidDay);
     if(date.year==year)months[date.month-1]+=i.amount;
   }
@@ -42,5 +42,5 @@ Totals overdueTotals(Iterable<CycleItem> items,DateTime now)=>
 List<Totals> forecastPeriods(Iterable<CycleItem> items,DateTime now){
   final start=epoch(now);
   return [(0,7),(7,30),(30,90)].map((range)=>totals(items.where((i)=>
-      !i.paid&&i.cycle.dueDay>=start+range.$1&&i.cycle.dueDay<start+range.$2))).toList();
+      !i.isActivity&&!i.paid&&i.cycle.dueDay>=start+range.$1&&i.cycle.dueDay<start+range.$2))).toList();
 }

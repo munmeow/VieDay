@@ -6,6 +6,7 @@ class Bills extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
   IntColumn get amount => integer()();
+  BoolColumn get isActivity => boolean().withDefault(const Constant(false))();
   IntColumn get anchor => integer()();
   TextColumn get frequency => text()();
   IntColumn get interval => integer().withDefault(const Constant(1))();
@@ -66,7 +67,7 @@ class VieDatabase extends _$VieDatabase {
     driftWorker: Uri.parse('drift_worker.dart.js'),
   )));
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
@@ -83,6 +84,7 @@ class VieDatabase extends _$VieDatabase {
         await m.addColumn(reminders, reminders.enabled);
         await m.createTable(settings);
       }
+      if (from < 3) await m.addColumn(bills, bills.isActivity);
     },
     beforeOpen: (_) async { await customStatement('PRAGMA foreign_keys = ON'); },
   );

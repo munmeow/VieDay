@@ -14,6 +14,8 @@ import '../core/ui/vie_components.dart';
 import '../features/bills/bill_editor.dart';
 import '../features/bills/categories.dart';
 import '../features/bills/bill_templates.dart';
+import '../features/activities/activity_presets.dart';
+import '../features/activities/activity_schedule.dart';
 import '../features/bills/bill_detail_page.dart';
 import '../features/calendar/calendar_page.dart';
 import '../features/analytics/analytics_page.dart';
@@ -63,7 +65,8 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   int filter=0;
   String billSearch="";
   int billFilter=0;
-  static const labels = ['Tổng quan','Khoản trả','Lịch','Thống kê','Lịch sử','Cài đặt'];
+  bool activitiesTab=false;
+  static const labels = ['Tổng quan','Nhắc lịch','Lịch','Thống kê','Lịch sử','Cài đặt'];
   static const icons = [Icons.dashboard_outlined,Icons.receipt_long_outlined,Icons.calendar_month_outlined,Icons.bar_chart_outlined,Icons.history,Icons.settings_outlined];
   @override
   void initState() {
@@ -200,9 +203,9 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       bottomNavigationBar: wide ? null : NavigationBar(
         labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,selectedIndex:mobileSelected,
         onDestinationSelected:(i)=>navigate(mobilePages[i]),
-        destinations:[for(final i in mobilePages)NavigationDestination(icon:Icon(icons[i]),label:i==0?'Trang chủ':i==1?'Khoản trả':labels[i])],
+        destinations:[for(final i in mobilePages)NavigationDestination(icon:Icon(icons[i]),label:i==0?'Trang chủ':i==1?'Nhắc lịch':labels[i])],
       ),
-      floatingActionButton: !wide&&(page==0||page==1) ? FloatingActionButton.extended(onPressed:()=>editor(), label:const Text('Thêm khoản'),icon:const Icon(Icons.add)) : null,
+      floatingActionButton: !wide&&(page==0||page==1) ? FloatingActionButton.extended(onPressed:addItem, label:const Text('Thêm mới'),icon:const Icon(Icons.add)) : null,
     );
   }
   Widget loading() => const CowLoading();
@@ -210,13 +213,16 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   Widget content(List<Bill> bills, List<CycleItem> cycles) {
     final now = today();
     final date = epoch(now);
-    final month = cycles.where((i) { final d = fromEpoch(i.cycle.dueDay); return d.year == now.year && d.month == now.month; }).toList();
+    final financial=cycles.where((i)=>!i.isActivity).toList();
+    final todayActivities=activityOverviewCycles(cycles,date).where((i)=>i.cycle.dueDay<=date+7).toList();
+    final month = financial.where((i) { final d = fromEpoch(i.cycle.dueDay); return d.year == now.year && d.month == now.month; }).toList();
     final paid = month.where((e) => e.paid).fold<int>(0, (s,e)=>s+e.amount);
     final unpaid = month.where((e) => !e.paid).fold<int>(0, (s,e)=>s+e.amount);
-    final pending = cycles.where((i)=>!i.paid && (filter==1?i.cycle.dueDay<date:filter==2?true:i.cycle.dueDay<=date+30)).toList();
+    final pending = financial.where((i)=>!i.paid && (filter==1?i.cycle.dueDay<date:filter==2?true:i.cycle.dueDay<=date+30)).toList();
     final prefs=ref.watch(settingsProvider).asData?.value??<String,String>{};
     final wide=MediaQuery.sizeOf(context).width>=900;
-    final visibleBills=bills.where((b)=>(billFilter==0||(billFilter==1&&!b.paused)||(billFilter==2&&b.paused))&&b.name.toLowerCase().contains(billSearch.toLowerCase())).toList();
+    final kindBills=bills.where((b)=>b.isActivity==activitiesTab).toList();
+    final visibleBills=kindBills.where((b)=>(billFilter==0||(billFilter==1&&!b.paused)||(billFilter==2&&b.paused))&&b.name.toLowerCase().contains(billSearch.toLowerCase())).toList();
     final history = cycles.where((i)=>i.paid).toList()..sort((a,b)=>b.payment!.paidDay.compareTo(a.payment!.paidDay));
     return Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1240),child:ListView(
       padding:EdgeInsets.fromLTRB(wide?32:16,wide?32:24,wide?32:16,100),
@@ -226,11 +232,16 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
             Text(labels[page],style:Theme.of(context).textTheme.headlineMedium),
             if(page==0)...[const SizedBox(height:4),Text('Tháng ${now.month}, ${now.year}',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))],
           ])),
-          if(wide&&(page==0||page==1))FilledButton.icon(onPressed:()=>editor(),icon:const Icon(Icons.add),label:const Text('Thêm khoản')),
+          if(wide&&(page==0||page==1))FilledButton.icon(onPressed:addItem,icon:const Icon(Icons.add),label:const Text('Thêm mới')),
         ]),
         const SizedBox(height:24),
         if(page==0)...[
-          dashboardSummary(month,paid,unpaid,cycles,date),
+          dashboardSummary(month,paid,unpaid,financial,date),
+          VieSection('Hoạt động cá nhân',trailing:TextButton.icon(onPressed:()=>editor(null,true),icon:const Icon(Icons.add),label:const Text('Thêm'))),
+          if(todayActivities.isEmpty)empty('Không có hoạt động sắp tới','Thêm hoạt động để nhắc việc hằng ngày.',Icons.checklist),
+          if(todayActivities.isNotEmpty)ViePanel(padding:EdgeInsets.zero,child:Column(children:[
+            for(final i in todayActivities)cycleTile(i,date),
+          ])),
           VieSection('Sắp đến hạn',trailing:TextButton.icon(onPressed:()=>navigate(2),icon:const Icon(Icons.calendar_month_outlined,size:18),label:const Text('Xem lịch'))),
           Wrap(spacing:8,runSpacing:6,children:[
             for(final e in ['30 ngày','Quá hạn','Tất cả'].indexed)
@@ -246,27 +257,29 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           ])),
         ],
         if (page == 1) ...[
-          TextFormField(initialValue:billSearch,onChanged:(v)=>setState(()=>billSearch=v),decoration:const InputDecoration(hintText:'Tìm kiếm khoản thanh toán',prefixIcon:Icon(Icons.search))),
+          SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Thanh toán'),icon:Icon(Icons.receipt_long_outlined)),ButtonSegment(value:true,label:Text('Hoạt động'),icon:Icon(Icons.checklist))],selected:{activitiesTab},onSelectionChanged:(v)=>setState((){activitiesTab=v.first;billSearch='';billFilter=0;})),
+          const SizedBox(height:12),
+          TextFormField(key:ValueKey(activitiesTab),initialValue:billSearch,onChanged:(v)=>setState(()=>billSearch=v),decoration:InputDecoration(hintText:activitiesTab?'Tìm hoạt động':'Tìm khoản thanh toán',prefixIcon:const Icon(Icons.search))),
           const SizedBox(height:12),
           Wrap(spacing:8,runSpacing:6,children:[for(final e in ['Tất cả','Đang hoạt động','Tạm dừng'].indexed)ChoiceChip(label:Text(e.$2),selected:billFilter==e.$1,onSelected:(_)=>setState(()=>billFilter=e.$1))]),
           const SizedBox(height:12),
-          Text('${visibleBills.length} / ${bills.length} khoản',style:Theme.of(context).textTheme.bodySmall),
+          Text('${visibleBills.length} / ${kindBills.length} mục',style:Theme.of(context).textTheme.bodySmall),
           const SizedBox(height:8),
-          if(visibleBills.isEmpty)empty(bills.isEmpty?'Chưa có khoản thanh toán':'Không tìm thấy khoản','Thử thay đổi bộ lọc hoặc thêm khoản mới.',Icons.receipt_long_outlined),
+          if(visibleBills.isEmpty)empty(kindBills.isEmpty?(activitiesTab?'Chưa có hoạt động':'Chưa có khoản thanh toán'):'Không tìm thấy mục','Thử thay đổi bộ lọc hoặc thêm khoản mới.',Icons.receipt_long_outlined),
           for (final b in visibleBills) Card(child: ListTile(
-            leading: VieIcon(billIcon(b.name,b.category)), title: Text(b.name), onTap:()=>openDetails(b.id), subtitle: Text('${money(b.amount)} · ${Frequency.values.byName(b.frequency).label} · ${b.paused?'Tạm dừng':b.category}${b.autoDebit?' · Tự động':''}'), trailing: billMenu(b), isThreeLine:false)),
+            leading: VieIcon(b.isActivity?activityIcon(b.name,b.category):billIcon(b.name,b.category)), title: Text(b.name), onTap:()=>openDetails(b.id), subtitle: Text('${b.isActivity?'':'${money(b.amount)} · '}${b.frequency==Frequency.custom.name?'Mỗi ${b.interval} ngày':Frequency.values.byName(b.frequency).label} · ${b.paused?'Tạm dừng':b.category}${b.autoDebit?' · Tự động':''}'), trailing: billMenu(b), isThreeLine:false)),
         ],
         if(page==2) CalendarPage(items:cycles,onPay:payment,onDetails:(i)=>openDetails(i.bill.id),onUndo:(id)=>run(()=>ref.read(repositoryProvider).undo(id))),
-        if(page==3) AnalyticsPage(items:cycles),
+        if(page==3) AnalyticsPage(items:financial),
         if (page == 4) ...[
           const SizedBox(height: 16),
-          if (history.isEmpty) empty('Chưa có lịch sử thanh toán','Các giao dịch đã xác nhận sẽ xuất hiện ở đây.', Icons.history),
-          for (final i in history) Card(child: ListTile(leading: VieIcon(billIcon(i.cycle.billName,i.cycle.category)), title: Text(i.cycle.billName), onTap:()=>openDetails(i.bill.id), subtitle: Text('Đã trả ${dayLabel(i.payment!.paidDay)} · ${money(i.amount)}'), trailing: TextButton(onPressed: ()=>run(()=>ref.read(repositoryProvider).undo(i.cycle.id)),child: const Text('Hoàn tác')))),
+          if (history.isEmpty) empty('Chưa có lịch sử','Các mục đã xác nhận sẽ xuất hiện ở đây.', Icons.history),
+          for (final i in history) Card(child: ListTile(leading: VieIcon(i.isActivity?activityIcon(i.cycle.billName,i.cycle.category):billIcon(i.cycle.billName,i.cycle.category)), title: Text(i.cycle.billName), onTap:()=>openDetails(i.bill.id), subtitle: Text(i.isActivity?'Hoàn thành ${dayLabel(i.payment!.paidDay)}':'Đã trả ${dayLabel(i.payment!.paidDay)} · ${money(i.amount)}'), trailing: TextButton(onPressed: ()=>run(()=>ref.read(repositoryProvider).undo(i.cycle.id)),child: const Text('Hoàn tác')))),
         ],
         if (page == 5) ...[
           const VieSection('Tùy chọn'),
           Card(child: ListTile(leading:const Icon(Icons.palette_outlined),title: const Text('Giao diện'), trailing: DropdownButton<ThemeMode>(value: widget.mode,onChanged: (v){if(v!=null)widget.onTheme(v);}, items: const [DropdownMenuItem(value:ThemeMode.system,child:Text('Hệ thống')),DropdownMenuItem(value:ThemeMode.light,child:Text('Sáng')),DropdownMenuItem(value:ThemeMode.dark,child:Text('Tối'))]))),
-          if(!wide)Card(child:ListTile(leading:const Icon(Icons.history),title:const Text('Lịch sử thanh toán'),trailing:const Icon(Icons.chevron_right),onTap:()=>navigate(4))),
+          if(!wide)Card(child:ListTile(leading:const Icon(Icons.history),title:const Text('Lịch sử'),trailing:const Icon(Icons.chevron_right),onTap:()=>navigate(4))),
           const VieSection('Thông báo'),
           const Card(child: ListTile(leading: Icon(Icons.storage),title: Text('Dữ liệu trên thiết bị'),subtitle: Text('Không đăng nhập, không đồng bộ giữa Web và Android.'))),
           Card(child:SwitchListTile(title:const Text('Thông báo Android'),subtitle:Text(nativeAndroid?'Nhắc ngay cả khi đóng ứng dụng':'Chỉ hỗ trợ trên Android. Web dùng để kiểm thử.'),value:prefs['notifications']=='true',onChanged:!nativeAndroid?null:(v)async{if(v){if(!await reminder.request()){if(mounted)message('Chưa cấp quyền thông báo');return;}}await setPref('notifications',v.toString());})),
@@ -284,7 +297,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           Card(child:ListTile(title:const Text('Màu widget'),trailing:DropdownButton<String>(value:const ['367c6a','26374d','705691','a74735'].contains(prefs['widgetColor'])?prefs['widgetColor']:'367c6a',items:[for(final c in ['367c6a','26374d','705691','a74735'])DropdownMenuItem(value:c,child:CircleAvatar(radius:12,backgroundColor:Color(int.parse('ff$c',radix:16))))],onChanged:(v){if(v!=null)setPref('widgetColor',v); }))),
           Card(child:ListTile(title:const Text('Độ đậm widget'),subtitle:Slider(min:0.3,max:1,divisions:7,value:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble(),onChanged:(v)=>setPref('widgetOpacity',v.toString())))),
           WidgetPreview(items:cycles,showMoney:prefs['widgetMoney']!='false',color:Color(int.tryParse("ff${prefs['widgetColor']??'367c6a'}",radix:16)??0xff367c6a),opacity:(double.tryParse(prefs['widgetOpacity']??'1')??1).clamp(0.3,1.0).toDouble()),
-          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 1.0 RC1'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
+          const Card(child: ListTile(leading: Icon(Icons.info_outline),title: Text('VieDay 1.1.0'),subtitle: Text('Dữ liệu riêng tư, lưu trực tiếp trên thiết bị.'))),
           if (bills.isEmpty && cycles.isEmpty) OutlinedButton.icon(onPressed: demo, icon: const Icon(Icons.science_outlined), label: const Text('Tạo dữ liệu thử nghiệm')),
         ],
       ],
@@ -373,22 +386,22 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     final matching=ref.watch(remindersProvider).asData?.value.where((r)=>r.billId==i.bill.id).toList()??[];
     final offsets=matching.isEmpty?null:matching.first;
     final urgent=offsets!=null&&offsets.enabled&&parseOffsets(offsets.offsets).any((o)=>o>=delta);
-    final status=delta<0?'Quá hạn ${-delta} ngày':delta==0?'Hôm nay':urgent?'Sắp đến hạn · $delta ngày':'Còn $delta ngày';
+    final status=delta<0?(i.isActivity?'Đã qua lịch ${-delta} ngày':'Quá hạn ${-delta} ngày'):delta==0?'Hôm nay':urgent?'Sắp đến hạn · $delta ngày':'Còn $delta ngày';
     final colors=Theme.of(context).colorScheme;
     final color=delta<0?VieTheme.danger(context):delta==0||urgent?VieTheme.warning(context):colors.onSurfaceVariant;
     return InkWell(onTap:()=>openDetails(i.bill.id),child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:14),child:Row(
       crossAxisAlignment:CrossAxisAlignment.center,children:[
-        VieIcon(billIcon(i.cycle.billName,i.cycle.category)),const SizedBox(width:12),
+        VieIcon(i.isActivity?activityIcon(i.cycle.billName,i.cycle.category):billIcon(i.cycle.billName,i.cycle.category)),const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(i.cycle.billName,style:Theme.of(context).textTheme.titleMedium),
           const SizedBox(height:4),
-          Text('${dayLabel(i.cycle.dueDay)} · ${Frequency.values.byName(i.bill.frequency).label}',style:Theme.of(context).textTheme.bodySmall?.copyWith(color:colors.onSurfaceVariant)),
+          Text('${dayLabel(i.cycle.dueDay)} · ${i.bill.frequency==Frequency.custom.name?'Mỗi ${i.bill.interval} ngày':Frequency.values.byName(i.bill.frequency).label}',style:Theme.of(context).textTheme.bodySmall?.copyWith(color:colors.onSurfaceVariant)),
           const SizedBox(height:6),VieStatus(status,color:color),
         ])),
         const SizedBox(width:8),
         Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-          Text(money(i.amount),textAlign:TextAlign.end,style:VieTheme.amount(context,size:16)),
-          IconButton(tooltip:'Xác nhận thanh toán ${i.cycle.billName}',onPressed:()=>payment(i),icon:Icon(Icons.check_circle_outline,color:VieTheme.success(context)),style:IconButton.styleFrom(minimumSize:const Size(48,48))),
+          if(!i.isActivity)Text(money(i.amount),textAlign:TextAlign.end,style:VieTheme.amount(context,size:16)),
+          IconButton(tooltip:i.isActivity?'Hoàn thành ${i.cycle.billName}':'Xác nhận thanh toán ${i.cycle.billName}',onPressed:()=>payment(i),icon:Icon(Icons.check_circle_outline,color:VieTheme.success(context)),style:IconButton.styleFrom(minimumSize:const Size(48,48))),
         ])),
       ],
     )));
@@ -400,22 +413,34 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     )));
   }
   Future<void> payment(CycleItem item) async {
+    if(item.isActivity){
+      await run(()=>ref.read(repositoryProvider).pay(item,0));
+      if(mounted)message('Đã hoàn thành ${item.cycle.billName}');
+      return;
+    }
     final result=await showPaymentEditor(context,name:item.cycle.billName,amount:item.amount);
     if(result!=null && mounted) await run(()=>ref.read(repositoryProvider).pay(item,result));
   }
-  Future<void> editor([Bill? bill]) async {
+  Future<void> addItem()async{
+    if(page==1){await editor(null,activitiesTab);return;}
+    final selected=await showVieChoice<bool>(context,title:'Thêm mục nhắc',
+      options:const [false,true],selected:null,label:(v)=>v?'Hoạt động cá nhân':'Khoản thanh toán',
+      icon:(v)=>v?Icons.checklist:Icons.receipt_long_outlined);
+    if(selected!=null&&mounted)await editor(null,selected);
+  }
+  Future<void> editor([Bill? bill,bool activity=false]) async {
     final repo=ref.read(repositoryProvider);
     final db=ref.read(databaseProvider);
     final existing=bill==null?null:await repo.reminder(bill.id);
     final custom=await db.select(db.categories).get();
     final categories=custom.map((e)=>e.name).toList();
     if(!mounted)return;
-    final form=BillEditor(bill:bill,reminder:existing,categories:[...defaultCategories,...categories]);
+    final form=BillEditor(bill:bill,reminder:existing,activity:activity,categories:[...defaultCategories,...categories]);
     final result=compactLayout(context)
       ? await Navigator.of(context).push<BillInput>(MaterialPageRoute(builder:(_)=>form,fullscreenDialog:true))
       : await showDialog<BillInput>(context:context,builder:(_)=>form);
     if(result==null || !mounted)return;
-    await run(()=>bill==null?repo.add(result.name,result.amount,result.date,result.frequency,result.interval,result.category,details:result.details):repo.update(bill,result.name,result.amount,result.category,details:result.details,anchor:result.date,frequency:result.frequency,interval:result.interval));
+    await run(()=>bill==null?repo.add(result.name,result.amount,result.date,result.frequency,result.interval,result.category,details:result.details,isActivity:activity):repo.update(bill,result.name,result.amount,result.category,details:result.details,anchor:result.date,frequency:result.frequency,interval:result.interval));
   }
   Future<void> archive(Bill b) async {
     final confirm=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text('Lưu trữ ${b.name}?'),content:const Text('Các kỳ đã đến hạn và lịch sử được giữ lại.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Hủy')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Lưu trữ'))]));

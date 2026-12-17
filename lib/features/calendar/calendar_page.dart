@@ -4,6 +4,7 @@ import '../../core/ui/vie_components.dart';
 import '../../core/ui/vie_theme.dart';
 import '../bills/repository.dart';
 import '../bills/bill_templates.dart';
+import '../activities/activity_presets.dart';
 import '../recurrence/recurrence.dart';
 import '../analytics/analytics.dart';
 
@@ -45,7 +46,7 @@ class _CalendarPageState extends State<CalendarPage>{
       Wrap(spacing:12,runSpacing:6,children:[VieStatus('Chưa trả',color:VieTheme.warning(context)),VieStatus('Đã trả',color:VieTheme.success(context))]),
       VieSection(dayLabel(selected)),
       if(selectedItems.isEmpty)const ViePanel(child:Text('Không có khoản thanh toán trong ngày này.',textAlign:TextAlign.center)),
-      for(final item in selectedItems)Card(child:ListTile(leading:VieIcon(billIcon(item.cycle.billName,item.cycle.category)),onTap:widget.onDetails==null?null:()=>widget.onDetails!(item),title:Text(item.cycle.billName),subtitle:Text('${money(item.amount)} · ${item.paid?'Đã trả':'Chưa trả'}'),trailing:IconButton(tooltip:item.paid?'Hoàn tác':'Thanh toán',onPressed:()=>item.paid?widget.onUndo(item.cycle.id):widget.onPay(item),icon:Icon(item.paid?Icons.undo:Icons.check_circle_outline)))),
+      for(final item in selectedItems)Card(child:ListTile(leading:VieIcon(item.isActivity?activityIcon(item.cycle.billName,item.cycle.category):billIcon(item.cycle.billName,item.cycle.category)),onTap:widget.onDetails==null?null:()=>widget.onDetails!(item),title:Text(item.cycle.billName),subtitle:Text(item.isActivity?(item.paid?'Đã hoàn thành':'Chưa hoàn thành'):'${money(item.amount)} · ${item.paid?'Đã trả':'Chưa trả'}'),trailing:IconButton(tooltip:item.paid?'Hoàn tác':item.isActivity?'Hoàn thành':'Thanh toán',onPressed:()=>item.paid?widget.onUndo(item.cycle.id):widget.onPay(item),icon:Icon(item.paid?Icons.undo:Icons.check_circle_outline)))),
     ]);
   }
   void move(int delta)=>setState((){month=DateTime.utc(month.year,month.month+delta);selected=epoch(month);});

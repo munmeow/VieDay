@@ -10,6 +10,7 @@ import '../recurrence/recurrence.dart';
 import 'bill_detail_summary.dart';
 import 'installment_progress.dart';
 import 'bill_templates.dart';
+import '../activities/activity_presets.dart';
 import 'repository.dart';
 
 class BillDetailPage extends ConsumerWidget {
@@ -23,7 +24,7 @@ class BillDetailPage extends ConsumerWidget {
     final bill=ref.watch(billDetailProvider(billId));
     final cycles=ref.watch(cyclesProvider);
     return Scaffold(
-      appBar:AppBar(title:const Text('Chi tiết khoản thanh toán')),
+      appBar:AppBar(title:Text(bill.asData?.value?.isActivity==true?'Chi tiết hoạt động':'Chi tiết khoản thanh toán')),
       body:bill.when(
         loading:()=>const CowLoading(),
         error:(e,_)=>const Center(child:Text('Không thể tải khoản thanh toán.')),
@@ -58,6 +59,7 @@ class _BillDetailContentState extends State<BillDetailContent> {
   @override Widget build(BuildContext context) {
     final b=widget.bill;
     final summary=BillDetailSummary(widget.items,todayDay:widget.todayDay??epoch(today()));
+    if(b.isActivity)return activityContent(b,summary);
     final next=summary.nextUpcoming;
     final progress=InstallmentProgress.forBill(b,widget.items);
     final colors=Theme.of(context).colorScheme;
@@ -145,6 +147,55 @@ class _BillDetailContentState extends State<BillDetailContent> {
       ]),
     )));
   }
+
+  Widget activityContent(Bill b,BillDetailSummary summary){
+    final colors=Theme.of(context).colorScheme;
+    final frequency=Frequency.values.byName(b.frequency);
+    final cycle=frequency==Frequency.custom?(b.interval==1?'Hàng ngày':'Mỗi ${b.interval} ngày'):frequency.label;
+    final history=allHistory?summary.history:summary.history.take(6);
+    final pending=allPending?summary.unpaid:summary.unpaid.take(6);
+    final next=summary.nextUpcoming;
+    return SafeArea(child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(
+      constraints:const BoxConstraints(maxWidth:850),child:ListView(padding:const EdgeInsets.fromLTRB(16,20,16,32),children:[
+        ViePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Row(children:[VieIcon(activityIcon(b.name,b.category),size:56),const SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(b.name,style:Theme.of(context).textTheme.titleLarge),Text('${b.category} · $cycle'),
+          ]))]),
+          const SizedBox(height:16),
+          Wrap(children:[VieStatus(b.archived?'Đã lưu trữ':b.paused?'Tạm dừng':'Đang theo dõi',color:colors.primary)]),
+          const SizedBox(height:12),
+          Text('${summary.history.length} lần đã hoàn thành',style:Theme.of(context).textTheme.headlineSmall),
+          Text('Bắt đầu: ${dayLabel(b.anchor)}'),
+          if(b.note.isNotEmpty)Text(b.note),
+          if(!b.archived)...[const SizedBox(height:12),OutlinedButton.icon(onPressed:widget.onEdit,icon:const Icon(Icons.edit_outlined),label:const Text('Chỉnh sửa hoạt động'))],
+        ])),
+        const VieSection('Lần thực hiện tiếp theo'),
+        ViePanel(child:next==null?const Text('Không có lịch tiếp theo.'):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(dayLabel(next.cycle.dueDay),style:Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height:12),
+          FilledButton.icon(onPressed:()=>widget.onPay(next),icon:const Icon(Icons.check),label:const Text('Hoàn thành')),
+        ])),
+        VieSection('Chưa hoàn thành (${summary.unpaid.length})'),
+        if(summary.unpaid.isEmpty)const ViePanel(child:Text('Không có hoạt động chưa hoàn thành.')),
+        if(summary.unpaid.isNotEmpty)ViePanel(padding:EdgeInsets.zero,child:Column(children:[
+          for(final item in pending)activityRow(item,summary.todayDay),
+          if(summary.unpaid.length>6)TextButton(onPressed:()=>setState(()=>allPending=!allPending),child:Text(allPending?'Thu gọn':'Xem tất cả')),
+        ])),
+        VieSection('Lịch sử hoàn thành (${summary.history.length})'),
+        if(summary.history.isEmpty)const ViePanel(child:Text('Chưa có lần hoàn thành nào.')),
+        if(summary.history.isNotEmpty)ViePanel(padding:EdgeInsets.zero,child:Column(children:[
+          for(final item in history)activityRow(item,summary.todayDay),
+          if(summary.history.length>6)TextButton(onPressed:()=>setState(()=>allHistory=!allHistory),child:Text(allHistory?'Thu gọn':'Xem toàn bộ lịch sử')),
+        ])),
+      ]),
+    )));
+  }
+  Widget activityRow(CycleItem item,int day)=>ListTile(
+    leading:Icon(item.paid?Icons.check_circle:Icons.schedule,color:item.paid?VieTheme.success(context):Theme.of(context).colorScheme.onSurfaceVariant),
+    title:Text(dayLabel(item.cycle.dueDay)),subtitle:Text(item.paid?'Hoàn thành ${dayLabel(item.payment!.paidDay)}':item.cycle.dueDay<day?'Đã qua lịch':'Chưa hoàn thành'),
+    trailing:IconButton(tooltip:item.paid?'Hoàn tác':'Hoàn thành',icon:Icon(item.paid?Icons.undo:Icons.check_circle_outline),
+      onPressed:()=>item.paid?widget.onUndo(item.cycle.id):widget.onPay(item)),
+  );
 
   Widget info(String label,String value,IconData icon)=>ListTile(leading:Icon(icon),title:Text(label),subtitle:Text(value));
 

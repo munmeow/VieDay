@@ -9,6 +9,7 @@ class CycleItem {
   final Payment? payment;
   final Bill bill;
   bool get paid => payment != null;
+  bool get isActivity => bill.isActivity;
   int get amount => payment?.amount ?? cycle.amount;
 }
 class BillRepository {
@@ -30,10 +31,11 @@ class BillRepository {
   Future<Reminder?> reminder(int billId) => (db.select(db.reminders)..where((r) => r.billId.equals(billId))).getSingleOrNull();
   Stream<List<Reminder>> watchReminders() => db.select(db.reminders).watch();
 
-  Future<void> add(String name, int amount, DateTime anchor, Frequency frequency, int interval, String category, {BillDetails details = const BillDetails()}) async {
+  Future<void> add(String name, int amount, DateTime anchor, Frequency frequency, int interval, String category, {BillDetails details = const BillDetails(),bool isActivity=false}) async {
+    if(isActivity&&amount!=0)throw ArgumentError('Hoạt động không có số tiền.');
     _validate(name, amount, epoch(anchor), interval, details);
     await db.transaction(() async {
-      final id = await db.into(db.bills).insert(BillsCompanion.insert(name: name.trim(), amount: amount, anchor: epoch(anchor), frequency: frequency.name, interval: Value(interval), category: Value(category),
+      final id = await db.into(db.bills).insert(BillsCompanion.insert(name: name.trim(), amount: amount, anchor: epoch(anchor), frequency: frequency.name, interval: Value(interval), category: Value(category),isActivity:Value(isActivity),
         endDay: Value(details.endDay), installmentCount: Value(details.installmentCount), variableAmount: Value(details.variableAmount), autoDebit: Value(details.autoDebit),
         method: Value(details.method), note: Value(details.note), splitCount: Value(details.splitCount)));
       await _saveReminder(id, details);
@@ -76,7 +78,8 @@ class BillRepository {
     await db.transaction(() async {
       final c=await (db.select(db.billCycles)..where((t)=>t.id.equals(cycleId))).getSingleOrNull();
       if(c==null)return;
-      final v=amount??c.amount;
+      final bill=await (db.select(db.bills)..where((b)=>b.id.equals(c.billId))).getSingle();
+      final v=bill.isActivity?0:amount??c.amount;
       if(v<0||v>999999999999)throw ArgumentError('Số tiền không hợp lệ.');
       await db.into(db.payments).insert(PaymentsCompanion(cycleId:Value(cycleId),amount:Value(v),paidDay:Value(epoch(now))),mode:InsertMode.insertOrIgnore);
     });
@@ -97,6 +100,7 @@ class BillRepository {
     final newAnchor=anchor==null?b.anchor:epoch(anchor);
     final newFrequency=frequency?.name??b.frequency;
     final newInterval=interval??b.interval;
+    if(b.isActivity&&amount!=0)throw ArgumentError('Hoạt động không có số tiền.');
     _validate(name,amount,newAnchor,newInterval,d);
     final changed=newAnchor!=b.anchor||newFrequency!=b.frequency||newInterval!=b.interval||d.endDay!=b.endDay||d.installmentCount!=b.installmentCount;
     await db.transaction(()async{

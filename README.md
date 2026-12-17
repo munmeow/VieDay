@@ -40,6 +40,11 @@
 - CI tạo APK release-mode, xác minh chữ ký và SHA-256, tự đăng prerelease nếu cả kiểm thử Web và build Android thành công.
 - RC cần nghiệm thu Android thật và key ký ổn định trước bản stable.
 
+## Cập nhật 1.1.0
+- Thêm loại hoạt động định kỳ, không ảnh hưởng số liệu tiền; 12 mẫu cá nhân, chu kỳ tùy chỉnh, nhắc giờ và lịch sử hoàn thành.
+- Trang Nhắc lịch có hai tab Thanh toán và Hoạt động; lịch, widget và thông báo nhận diện cả hai.
+- Migration SQLite 2 → 3 giữ nguyên khoản thanh toán cũ. Backup v3 hỗ trợ nhập v2.
+
 ## Build
 Flutter 3.38.5, JDK 17 cho Android.
 ```sh

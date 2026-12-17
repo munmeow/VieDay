@@ -3,7 +3,7 @@
 ## Tải và cài đặt trực tiếp
 
 1. Mở trang [GitHub Releases](https://github.com/munmeow/VieDay/releases) trên điện thoại Android 8.0 trở lên.
-2. Mở bản v1.0.0-rc.1, tải tệp `VieDay-1.0.0-rc.1.apk` trong Assets. Nếu release chưa xuất hiện, đợi [GitHub Actions](https://github.com/munmeow/VieDay/actions) hoàn tất cả hai job build và publish. Có thể dùng artifact Android khi publish bị chặn.
+2. Mở bản v1.1.0, tải tệp `VieDay-1.1.0.apk` trong Assets. Nếu release chưa xuất hiện, đợi [GitHub Actions](https://github.com/munmeow/VieDay/actions) hoàn tất cả hai job build và publish. Có thể dùng artifact Android khi publish bị chặn.
 3. Mở APK đã tải. Nếu hệ thống yêu cầu, cho phép cài đặt ứng dụng không rõ nguồn gốc **chỉ với trình duyệt/trình quản lý tệp đang dùng**; tắt quyền này sau khi cài.
 4. Mở VieDay. Cài đặt > Thông báo Android > bật, cấp quyền. Chọn Gửi thông báo thử. Nếu cần nhắc chính xác theo giờ, bật tùy chọn tương ứng và cấp quyền hệ thống.
 5. Nhấn giữ khoảng trống màn hình chính > Widget > VieDay > chọn 2×2, 4×2 hoặc 4×4. Nhấn tên khoản để mở chi tiết; dấu xác nhận dùng cho khoản có giá cố định. Số tiền biến đổi mở form xác nhận.
